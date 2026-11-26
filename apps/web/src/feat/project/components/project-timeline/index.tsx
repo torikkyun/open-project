@@ -1,6 +1,7 @@
 import {
   Fragment,
   useDeferredValue,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -259,6 +260,7 @@ export function ProjectTimeline({
   const [detailTaskId, setDetailTaskId] = useState<UUID | null>(null);
   const [dragRevision, setDragRevision] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const leftColumnRef = useRef<HTMLDivElement>(null);
 
   const taskData = useProjectTasks(projectId);
   const { tasks, membersById } = taskData;
@@ -341,6 +343,29 @@ export function ProjectTimeline({
         behavior: "smooth",
       });
   }
+
+  // Hai bảng là hai vùng cuộn riêng nên phải đồng bộ cuộn dọc để hàng không
+  // lệch nhau; gộp vào một vùng cuộn chung sẽ bỏ được đoạn này.
+  useEffect(() => {
+    const left = leftColumnRef.current?.querySelector<HTMLElement>(
+      '[data-slot="table-container"]',
+    );
+    const right = scrollRef.current?.querySelector<HTMLElement>(
+      '[data-slot="table-container"]',
+    );
+    if (!left || !right) return;
+    const follow = (source: HTMLElement, target: HTMLElement) => () => {
+      target.scrollTop = source.scrollTop;
+    };
+    const fromLeft = follow(left, right);
+    const fromRight = follow(right, left);
+    left.addEventListener("scroll", fromLeft);
+    right.addEventListener("scroll", fromRight);
+    return () => {
+      left.removeEventListener("scroll", fromLeft);
+      right.removeEventListener("scroll", fromRight);
+    };
+  }, [taskData.isPending]);
 
   function toggleAllTasks() {
     if (allTasksCollapsed) {
@@ -898,14 +923,15 @@ export function ProjectTimeline({
           </p>
         )}
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="flex min-w-0">
+        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div className="flex h-full min-h-0 min-w-0">
             <div
-              className="shrink-0 flex flex-col"
+              ref={leftColumnRef}
+              className="flex min-h-0 shrink-0 flex-col"
               style={{ width: "min(52rem, 58%)" }}
             >
               <ProjectTaskTable
-                containerClassName="min-h-0 min-w-0 max-w-full flex-1 overflow-x-auto overflow-y-clip"
+                containerClassName="min-h-0 min-w-0 max-w-full flex-1 overflow-auto"
                 className="min-w-[900px]"
                 headerRows={headerRows}
                 bodyKey={`${tableOrderKey}-${dragRevision}`}
@@ -1017,9 +1043,12 @@ export function ProjectTimeline({
               </ProjectTaskTable>
             </div>
 
-            <div ref={scrollRef} className="min-w-0 flex-1 border-l">
+            <div
+              ref={scrollRef}
+              className="flex min-h-0 min-w-0 flex-1 flex-col border-l"
+            >
               <Table
-                containerClassName="overflow-y-clip"
+                containerClassName="min-h-0 flex-1 overflow-auto"
                 className="w-max min-w-full table-fixed border-collapse"
               >
                 <colgroup>
@@ -1027,7 +1056,7 @@ export function ProjectTimeline({
                 </colgroup>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="h-10 p-0">
+                    <TableHead className="sticky top-0 z-10 h-10 bg-background p-0">
                       <div
                         className="relative min-h-10"
                         style={{ width: timelineWidth, ...gridStyle }}

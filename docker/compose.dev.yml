@@ -42,10 +42,10 @@ services:
   api-dev:
     container_name: open-project-api-dev
     build:
-      context: ../api
+      context: ../apps/api
       dockerfile: dockerfile
     env_file:
-      - ../api/.env
+      - ../apps/api/.env
     ports:
       - "8000:80"
     depends_on:
@@ -63,9 +63,10 @@ services:
         "--reload",
       ]
     volumes:
-      - ../api/src:/app/src
-      - ../api/alembic:/app/alembic
-      - ../api/media:/app/media
+      - ../apps/api/src:/app/src
+      - ../apps/api/alembic:/app/alembic
+      - ../apps/api/media:/app/media
+      - api-dev-venv:/opt/venv
     networks:
       - db-dev-network
       - api-dev-network
@@ -73,14 +74,15 @@ services:
   web-dev:
     container_name: open-project-web-dev
     env_file:
-      - ../web/.env
+      - ../apps/web/.env
     build:
-      context: ../web
+      context: ../apps/web
       dockerfile: dockerfile.dev
     ports:
       - "3000:3000"
     volumes:
-      - ../web/src:/app/src
+      - ../apps/web:/app
+      - web-dev-node-modules:/app/node_modules
     networks:
       - api-dev-network
     command: ["pn", "dev", "--host", "0.0.0.0"]
@@ -88,6 +90,8 @@ services:
 volumes:
   db-dev-data:
   db-client-dev-data:
+  web-dev-node-modules:
+  api-dev-venv:
 
 networks:
   db-dev-network:

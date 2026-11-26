@@ -166,12 +166,14 @@ Mở lần lượt các trang dưới đây:
 2. Tab `Dòng thời gian`, thang `Tuần`: nhãn tháng ghi theo tuần kiểu Jira, tuần
    vắt qua hai tháng hiện `thg 9 / thg 10`; số ngày để trơn, riêng ngày hôm nay
    có ô vuông nổi bật kèm mũi nhọn chỉ xuống và đường kẻ dọc chạy qua các hàng.
+   Cuộn dọc: header bảng công việc và dải ngày dính ở trên, hàng hai bên không
+   lệch nhau; cuộn ngang chỉ dải ngày chạy.
 3. Công việc con có hạn chót lớn hơn công việc cha: API trả 422 và giao diện
    hiện thông báo; ô hạn chót của công việc con chặn chọn ngày vượt quá cha.
 4. Rút ngắn hạn chót công việc cha xuống trước hạn của công việc con: API trả
    422.
 5. Tab `Bảng`: ba cột trạng thái, kéo thả đổi trạng thái, lọc theo từ khóa và
-   người thực hiện.
+   người thực hiện; cuộn dọc thì tiêu đề mỗi cột dính ở trên.
 6. `/settings`: hai khối "Thông tin cá nhân" và "Cài đặt ứng dụng"; đổi "Giao
    diện" sang Tối thì cả trang đổi màu ngay, tải lại vẫn giữ; không còn thanh
    mục giả ở bên trái.

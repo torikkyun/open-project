@@ -118,7 +118,7 @@ export function ProjectTaskBoard({
                   if (task) changeStatus(task, column.value);
                 }}
               >
-                <div className="mb-3 flex items-center justify-between">
+                <div className="sticky top-0 z-10 -mx-3 -mt-3 mb-3 flex items-center justify-between rounded-t-lg border-b bg-muted px-3 py-3">
                   <h2 className="font-medium">{column.label}</h2>
                   <span className="text-xs text-muted-foreground">
                     {columnTasks.length}
