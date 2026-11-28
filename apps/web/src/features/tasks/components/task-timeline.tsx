@@ -50,12 +50,14 @@ import {
 import { UserAvatar } from "@/components/common/user-avatar";
 import { priorities, priorityValues } from "../constants/task";
 import { ProjectTaskTable } from "./task-table";
-import { TaskDetailSheet, TaskKeyButton } from "./task-detail";
+import { TaskDetailSheet } from "./detail/task-detail-sheet";
+import { TaskKeyButton } from "./task-key-button";
 import { useProjectTasks } from "../hooks/use-project-tasks";
 import { TaskListFilters } from "./task-list-filters";
 import { TaskTitleInput } from "./task-title-input";
 import type { TaskListContext } from "./task-list-types";
-import { dateValue, moveTask } from "../utils/task-list";
+import { moveTask } from "../utils/task-list";
+import { dateValue } from "../utils/task-dates";
 import { QueryMessage } from "@/components/common/query-message";
 import { groupTasks, projectKeyPrefix } from "../utils/task";
 

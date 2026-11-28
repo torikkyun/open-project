@@ -25,7 +25,8 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { groupTasks, projectKeyPrefix } from "../utils/task";
 import { ProjectTaskTable } from "./task-table";
 import { QueryMessage } from "@/components/common/query-message";
-import { TaskDetailSheet, TaskKeyButton } from "./task-detail";
+import { TaskDetailSheet } from "./detail/task-detail-sheet";
+import { TaskKeyButton } from "./task-key-button";
 import {
   TaskAssigneeCell,
   TaskDueDateCell,

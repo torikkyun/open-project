@@ -19,7 +19,7 @@ import {
 import { UserAvatar } from "@/components/common/user-avatar";
 import { useProjectTasks } from "../hooks/use-project-tasks";
 import { QueryMessage } from "@/components/common/query-message";
-import { TaskDetailSheet } from "./task-detail";
+import { TaskDetailSheet } from "./detail/task-detail-sheet";
 import { TaskStatusMenu } from "./task-meta";
 
 function dueText(value: string) {

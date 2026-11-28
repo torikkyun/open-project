@@ -8,7 +8,7 @@ import {
   useUpdateTask,
 } from "@/services/tasks.service";
 import type { TaskDraft } from "../components/task-list-types";
-import { dateValue } from "../utils/task-list";
+import { dateValue } from "../utils/task-dates";
 
 export function useProjectTasks(projectId: UUID) {
   const taskData = useProjectTaskData(projectId);

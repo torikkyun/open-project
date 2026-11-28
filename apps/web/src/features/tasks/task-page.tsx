@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { UUID } from "@/api/types/common";
 import type { User } from "@/api/types/users";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { TaskDetailSheet } from "@/features/tasks/components/task-detail";
+import { TaskDetailSheet } from "@/features/tasks/components/detail/task-detail-sheet";
 import { useProjectMembers } from "@/services/members.service";
 import { useProjects } from "@/services/projects.service";
 import { useTask, useUpdateTask } from "@/services/tasks.service";
