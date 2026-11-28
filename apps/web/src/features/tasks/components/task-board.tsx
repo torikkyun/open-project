@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
-import type { Task, UUID } from "@/api";
+import type { Task } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

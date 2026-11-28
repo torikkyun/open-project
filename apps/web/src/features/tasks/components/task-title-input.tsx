@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import type { Task, TaskUpdate, UUID } from "@/api";
+import type { Task, TaskUpdate } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
 import { Input } from "@/components/ui/input";
 
 // Giữ bản nháp tại chỗ: gõ tiêu đề không render lại cả bảng.

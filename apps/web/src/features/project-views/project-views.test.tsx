@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
-import type { ProjectStatus, ProjectView, Task } from "@/api";
+import type { ProjectStatus, ProjectView } from "@/api/types/projects";
+import type { Task } from "@/api/types/tasks";
 import { ProjectViews } from "./project-views-page";
 
 const mocks = vi.hoisted(() => ({
@@ -16,7 +17,25 @@ const mocks = vi.hoisted(() => ({
   updateView: vi.fn(),
   deleteView: vi.fn(),
 }));
-vi.mock("@/api", () => ({ api: mocks }));
+vi.mock("@/api/endpoints/views", () => ({
+  listViews: mocks.listViews,
+  createView: mocks.createView,
+  updateView: mocks.updateView,
+  deleteView: mocks.deleteView,
+}));
+vi.mock("@/api/endpoints/statuses", () => ({
+  listStatuses: mocks.listStatuses,
+}));
+vi.mock("@/api/endpoints/labels", () => ({
+  listLabels: mocks.listLabels,
+}));
+vi.mock("@/api/endpoints/members", () => ({
+  listMembers: mocks.listMembers,
+}));
+vi.mock("@/api/endpoints/tasks", () => ({
+  listTasks: mocks.listTasks,
+  listAllTasks: mocks.listAllTasks,
+}));
 vi.mock("@/context/auth-provider", () => ({
   useAuth: () => ({ user: { id: "user" } }),
 }));

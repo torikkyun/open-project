@@ -1,12 +1,8 @@
 import type { Dispatch, SetStateAction } from "react";
-import type {
-  Task,
-  ProjectStatus,
-  TaskPriority,
-  TaskUpdate,
-  UUID,
-  User,
-} from "@/api";
+import type { Task, TaskUpdate } from "@/api/types/tasks";
+import type { ProjectStatus } from "@/api/types/projects";
+import type { TaskPriority, UUID } from "@/api/types/common";
+import type { User } from "@/api/types/users";
 
 export type TaskDraft = {
   parentTaskId: UUID | null;

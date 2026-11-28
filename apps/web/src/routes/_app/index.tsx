@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight, FolderKanban, FolderPlus } from "lucide-react";
 
-import { api } from "@/api";
+import { listProjects } from "@/api/endpoints/projects";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_app/")({
 function App() {
   const projectsQuery = useQuery({
     queryKey: ["projects"],
-    queryFn: api.listProjects,
+    queryFn: listProjects,
   });
   const projects = projectsQuery.data ?? [];
 

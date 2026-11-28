@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, type User, type UUID } from "@/api";
+import type { User } from "@/api/types/users";
+import type { UUID } from "@/api/types/common";
+import { listAllTasks } from "@/api/endpoints/tasks";
+import { listMembers } from "@/api/endpoints/members";
+import { listStatuses } from "@/api/endpoints/statuses";
 import {
   memberQueryKey,
   statusQueryKey,
@@ -10,15 +14,15 @@ import {
 export function useProjectTaskData(projectId: UUID) {
   const tasksQuery = useQuery({
     queryKey: taskQueryKey(projectId),
-    queryFn: () => api.listAllTasks(projectId),
+    queryFn: () => listAllTasks(projectId),
   });
   const membersQuery = useQuery({
     queryKey: memberQueryKey(projectId),
-    queryFn: () => api.listMembers(projectId),
+    queryFn: () => listMembers(projectId),
   });
   const statusesQuery = useQuery({
     queryKey: statusQueryKey(projectId),
-    queryFn: () => api.listStatuses(projectId),
+    queryFn: () => listStatuses(projectId),
   });
   const tasks = tasksQuery.data ?? [];
   const members = membersQuery.data ?? [];

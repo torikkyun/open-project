@@ -1,4 +1,5 @@
-import type { Task, UUID } from "@/api";
+import type { Task } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
 
 export function groupTasks(tasks: Task[]) {
   const compare = (left: Task, right: Task) => left.position - right.position;

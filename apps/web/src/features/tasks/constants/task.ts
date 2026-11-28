@@ -1,4 +1,4 @@
-import type { TaskPriority, UUID } from "@/api";
+import type { TaskPriority, UUID } from "@/api/types/common";
 
 export const priorities: { value: TaskPriority; label: string }[] = [
   { value: "none", label: "Không" },

@@ -4,7 +4,7 @@ import { ArrowUpRight, Check, Layers3, UsersRound, Workflow } from "lucide-react
 
 import { LoginForm } from "@/features/auth/components/login-form";
 import { currentUserQueryKey } from "@/context/auth-provider";
-import type { User } from "@/api";
+import type { User } from "@/api/types/users";
 
 export const Route = createFileRoute("/_auth/login/")({
   component: LoginPage,

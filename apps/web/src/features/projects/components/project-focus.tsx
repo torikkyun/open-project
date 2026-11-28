@@ -1,17 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
-import { api, type UUID } from "@/api";
+import type { UUID } from "@/api/types/common";
+import { listAllTasks } from "@/api/endpoints/tasks";
+import { listStatuses } from "@/api/endpoints/statuses";
 import { focusSummary } from "../utils/focus-summary";
 
 export function ProjectFocus({ projectId }: { projectId: UUID }) {
   const tasks = useQuery({
     queryKey: ["project-tasks", projectId],
-    queryFn: () => api.listAllTasks(projectId),
+    queryFn: () => listAllTasks(projectId),
   });
   const statuses = useQuery({
     queryKey: ["project-statuses", projectId],
-    queryFn: () => api.listStatuses(projectId),
+    queryFn: () => listStatuses(projectId),
   });
 
   if (tasks.isPending || statuses.isPending) {

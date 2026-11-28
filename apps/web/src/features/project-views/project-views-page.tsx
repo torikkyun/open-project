@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type TaskPriority, type UUID, type ViewFilters } from "@/api";
+import type { TaskPriority, UUID } from "@/api/types/common";
+import type { ViewFilters } from "@/api/types/projects";
+import { createView, deleteView, listViews, updateView } from "@/api/endpoints/views";
+import { listStatuses } from "@/api/endpoints/statuses";
+import { listLabels } from "@/api/endpoints/labels";
+import { listMembers } from "@/api/endpoints/members";
+import { listAllTasks, listTasks } from "@/api/endpoints/tasks";
 import { useAuth } from "@/context/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -57,19 +63,19 @@ export function ProjectViews({
   const [offset, setOffset] = useState(0);
   const views = useQuery({
     queryKey: ["project-views", projectId],
-    queryFn: () => api.listViews(projectId),
+    queryFn: () => listViews(projectId),
   });
   const statuses = useQuery({
     queryKey: ["project-statuses", projectId],
-    queryFn: () => api.listStatuses(projectId),
+    queryFn: () => listStatuses(projectId),
   });
   const labels = useQuery({
     queryKey: ["project-labels", projectId],
-    queryFn: () => api.listLabels(projectId),
+    queryFn: () => listLabels(projectId),
   });
   const members = useQuery({
     queryKey: ["project-members", projectId],
-    queryFn: () => api.listMembers(projectId),
+    queryFn: () => listMembers(projectId),
   });
   const tasks = useQuery({
     queryKey: [
@@ -80,8 +86,8 @@ export function ProjectViews({
     ],
     queryFn: () =>
       viewType === "list"
-        ? api.listTasks(projectId, { filters, offset, limit: 50 })
-        : api.listAllTasks(projectId, false, filters),
+        ? listTasks(projectId, { filters, offset, limit: 50 })
+        : listAllTasks(projectId, false, filters),
   });
   const mutation = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
@@ -328,7 +334,7 @@ export function ProjectViews({
             const nextName = selectedName.trim();
             if (nextName && nextName !== selected.name) {
               mutation.mutate(() =>
-                api.updateView(projectId, selected.id, { name: nextName }),
+                updateView(projectId, selected.id, { name: nextName }),
               );
             }
           }}
@@ -379,7 +385,7 @@ export function ProjectViews({
           onClick={() =>
             mutation.mutate(
               () =>
-                api.createView(projectId, {
+                createView(projectId, {
                   name: name.trim(),
                   view_type: viewType,
                   filters,
@@ -397,7 +403,7 @@ export function ProjectViews({
             disabled={mutation.isPending}
             onClick={() =>
               mutation.mutate(() =>
-                api.updateView(projectId, selected.id, {
+                updateView(projectId, selected.id, {
                   filters,
                   view_type: viewType,
                 }),
@@ -413,7 +419,7 @@ export function ProjectViews({
             disabled={mutation.isPending}
             onClick={() => {
               if (window.confirm(`Xóa bộ lọc "${selected.name}"?`))
-                mutation.mutate(() => api.deleteView(projectId, selected.id), {
+                mutation.mutate(() => deleteView(projectId, selected.id), {
                   onSuccess: () => {
                     setViewId("");
                     setViewType("list");

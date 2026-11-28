@@ -3,7 +3,7 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
-import type { ProjectView } from "@/api";
+import type { ProjectView } from "@/api/types/projects";
 
 export type ViewType = ProjectView["view_type"];
 

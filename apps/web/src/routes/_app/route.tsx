@@ -7,7 +7,12 @@ import {
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, assetUrl, type Project, type User } from "@/api";
+import type { Project } from "@/api/types/projects";
+import type { User } from "@/api/types/users";
+import { assetUrl } from "@/api/client";
+import { createProject, listProjects } from "@/api/endpoints/projects";
+import { unreadNotificationCount } from "@/api/endpoints/notifications";
+import { updateAvatar } from "@/api/endpoints/users";
 import { useAuth } from "@/context/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -176,24 +181,24 @@ function ProtectedApp() {
   const queryClient = useQueryClient();
   const projectsQuery = useQuery({
     queryKey: ["projects"],
-    queryFn: api.listProjects,
+    queryFn: listProjects,
     enabled: !!user,
   });
   const unreadQuery = useQuery({
     queryKey: ["notification-count", user?.id],
-    queryFn: api.unreadNotificationCount,
+    queryFn: unreadNotificationCount,
     enabled: !!user,
     refetchInterval: 30_000,
   });
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const avatarMutation = useMutation({
-    mutationFn: api.updateAvatar,
+    mutationFn: updateAvatar,
     onSuccess: (nextUser) => {
       queryClient.setQueryData(["auth", "currentUser"], nextUser);
     },
   });
   const createProjectMutation = useMutation({
-    mutationFn: api.createProject,
+    mutationFn: createProject,
     onSuccess: (project) => {
       queryClient.setQueryData<Project[]>(["projects"], (projects) => [
         project,

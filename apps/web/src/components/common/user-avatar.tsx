@@ -1,4 +1,5 @@
-import { assetUrl, type User } from "@/api";
+import type { User } from "@/api/types/users";
+import { assetUrl } from "@/api/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 function initials(fullName: string) {

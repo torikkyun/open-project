@@ -1,6 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { api, type Task, type TaskCreate, type TaskUpdate, type UUID } from "@/api";
+import type { Task, TaskCreate, TaskUpdate } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
+import {
+  createTask,
+  reorderTasks,
+  updateTask as requestUpdateTask,
+} from "@/api/endpoints/tasks";
 import { taskQueryKey } from "../constants/task";
 import { useProjectTaskData } from "./use-project-task-data";
 import type { TaskDraft } from "../components/task-list-types";
@@ -20,7 +26,7 @@ export function useProjectTasks(projectId: UUID) {
 
   const updateMutation = useMutation({
     mutationFn: ({ taskId, changes }: { taskId: UUID; changes: TaskUpdate }) =>
-      api.updateTask(projectId, taskId, changes),
+      requestUpdateTask(projectId, taskId, changes),
     onMutate: async ({ taskId, changes }) => {
       const queryKey = taskQueryKey(projectId);
       await queryClient.cancelQueries({ queryKey });
@@ -82,8 +88,8 @@ export function useProjectTasks(projectId: UUID) {
   });
 
   const reorderMutation = useMutation({
-    mutationFn: (body: Parameters<typeof api.reorderTasks>[1]) =>
-      api.reorderTasks(projectId, body),
+    mutationFn: (body: Parameters<typeof reorderTasks>[1]) =>
+      reorderTasks(projectId, body),
     onMutate: async ({ parent_task_id, task_ids }) => {
       const queryKey = taskQueryKey(projectId);
       await queryClient.cancelQueries({ queryKey });
@@ -118,7 +124,7 @@ export function useProjectTasks(projectId: UUID) {
     }: {
       body: TaskCreate;
       insertBeforeTaskId?: UUID;
-    }) => api.createTask(projectId, body),
+    }) => createTask(projectId, body),
     onSuccess: (createdTask, { insertBeforeTaskId }) => {
       const queryKey = taskQueryKey(projectId);
       const updatedTasks = [

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type UUID } from "@/api";
+import type { UUID } from "@/api/types/common";
+import { archiveTask, listAllTasks } from "@/api/endpoints/tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -13,10 +14,10 @@ export function ProjectArchive({
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ["project-archived-tasks", projectId],
-    queryFn: () => api.listAllTasks(projectId, true),
+    queryFn: () => listAllTasks(projectId, true),
   });
   const restore = useMutation({
-    mutationFn: (id: UUID) => api.archiveTask(projectId, id, false),
+    mutationFn: (id: UUID) => archiveTask(projectId, id, false),
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({

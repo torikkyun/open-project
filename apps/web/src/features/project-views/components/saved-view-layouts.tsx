@@ -12,7 +12,9 @@ import {
   CalendarWeekdays,
   CalendarWeeks,
 } from "@ui-sdk/react/calendar";
-import type { ProjectStatus, Task, UUID } from "@/api";
+import type { ProjectStatus } from "@/api/types/projects";
+import type { Task } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {

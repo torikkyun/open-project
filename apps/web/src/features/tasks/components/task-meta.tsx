@@ -8,7 +8,10 @@ import {
   SignalMedium,
   type LucideIcon,
 } from "lucide-react";
-import type { ProjectStatus, Task, TaskPriority, User, UUID } from "@/api";
+import type { ProjectStatus } from "@/api/types/projects";
+import type { Task } from "@/api/types/tasks";
+import type { TaskPriority, UUID } from "@/api/types/common";
+import type { User } from "@/api/types/users";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

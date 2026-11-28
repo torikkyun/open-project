@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { api, type Notification } from "@/api";
+import type { Notification } from "@/api/types/notifications";
+import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/api/endpoints/notifications";
 import { useAuth } from "@/context/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -22,12 +23,12 @@ export function InboxPage() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const query = useQuery({
     queryKey: ["notifications", user?.id, offset, unreadOnly],
-    queryFn: () => api.listNotifications(offset, unreadOnly),
+    queryFn: () => listNotifications(offset, unreadOnly),
     enabled: !!user,
   });
   const mutation = useMutation({
     mutationFn: (id: string | null) =>
-      id ? api.markNotificationRead(id) : api.markAllNotificationsRead(),
+      id ? markNotificationRead(id) : markAllNotificationsRead(),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({

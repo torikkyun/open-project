@@ -8,7 +8,9 @@ import {
 import { useRouterState } from "@tanstack/react-router"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { api, type User } from "@/api"
+import type { User } from "@/api/types/users";
+import { currentUser } from "@/api/endpoints/users";
+import { logout } from "@/api/endpoints/auth";
 import { AUTH_EXPIRED_EVENT } from "@/api/client"
 
 export const currentUserQueryKey = ["auth", "currentUser"]
@@ -29,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
   const currentUserQuery = useQuery<User | null>({
     queryKey: currentUserQueryKey,
-    queryFn: () => api.currentUser(),
+    queryFn: () => currentUser(),
     enabled: typeof window !== "undefined" && !isLoginRoute,
     retry: false,
     staleTime: Infinity,
@@ -52,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: (nextUser: User) =>
         queryClient.setQueryData<User | null>(currentUserQueryKey, nextUser),
       logout: () => {
-        void api.logout()
+        void logout()
         queryClient.setQueryData<User | null>(currentUserQueryKey, null)
       },
     }),

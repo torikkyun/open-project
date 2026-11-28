@@ -12,6 +12,11 @@ export function apiUrl(path: string): string {
 
 export const AUTH_EXPIRED_EVENT = "open-project:auth-expired"
 
+export const jsonBody = (method: string, body?: unknown): RequestInit => ({
+  method,
+  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+})
+
 export class ApiError extends Error {
   constructor(
     message: string,

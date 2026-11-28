@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { createServer } from "vite";
 
 let server;
-let api;
+let tasksApi, notificationsApi, checklistsApi, watchersApi, taskLinksApi, viewsApi;
 const originalFetch = globalThis.fetch;
 const calls = [];
 
@@ -13,7 +13,14 @@ before(async () => {
     server: { middlewareMode: true, hmr: false, ws: false },
     appType: "custom",
   });
-  ({ api } = await server.ssrLoadModule("/src/api/index.ts"));
+  tasksApi = await server.ssrLoadModule("/src/api/endpoints/tasks.ts");
+  notificationsApi = await server.ssrLoadModule(
+    "/src/api/endpoints/notifications.ts",
+  );
+  checklistsApi = await server.ssrLoadModule("/src/api/endpoints/checklists.ts");
+  watchersApi = await server.ssrLoadModule("/src/api/endpoints/watchers.ts");
+  taskLinksApi = await server.ssrLoadModule("/src/api/endpoints/task-links.ts");
+  viewsApi = await server.ssrLoadModule("/src/api/endpoints/views.ts");
   globalThis.fetch = async (url, init) => {
     calls.push({ url: String(url), init });
     return new Response(null, { status: 204 });
@@ -26,7 +33,7 @@ after(async () => {
 });
 
 test("task writes send status_id and do not send a status key", async () => {
-  await api.updateTask("project", "task", { status_id: "status" });
+  await tasksApi.updateTask("project", "task", { status_id: "status" });
   const call = calls.at(-1);
   assert.match(call.url, /\/projects\/project\/tasks\/task$/);
   assert.deepEqual(JSON.parse(call.init.body), { status_id: "status" });
@@ -34,19 +41,19 @@ test("task writes send status_id and do not send a status key", async () => {
 });
 
 test("notification actions use their M1 endpoints", async () => {
-  await api.listNotifications(50, true);
+  await notificationsApi.listNotifications(50, true);
   const url = new URL(calls.at(-1).url);
   assert.equal(url.searchParams.get("offset"), "50");
   assert.equal(url.searchParams.get("limit"), "50");
   assert.equal(url.searchParams.get("unread_only"), "true");
-  await api.markNotificationRead("notice");
+  await notificationsApi.markNotificationRead("notice");
   assert.match(calls.at(-1).url, /\/notifications\/notice\/read$/);
-  await api.markAllNotificationsRead();
+  await notificationsApi.markAllNotificationsRead();
   assert.match(calls.at(-1).url, /\/notifications\/read-all$/);
 });
 
 test("saved view filters serialize repeated values and preserve paging", async () => {
-  await api.listTasks("p", {
+  await tasksApi.listTasks("p", {
     offset: 50,
     limit: 50,
     filters: {
@@ -73,16 +80,16 @@ test("saved view filters serialize repeated values and preserve paging", async (
 });
 
 test("checklist, watcher and link writes use contract paths and payloads", async () => {
-  await api.updateChecklist("p", "t", "c", "Phát hành");
+  await checklistsApi.updateChecklist("p", "t", "c", "Phát hành");
   assert.match(calls.at(-1).url, /\/projects\/p\/tasks\/t\/checklists\/c$/);
   assert.deepEqual(JSON.parse(calls.at(-1).init.body), { title: "Phát hành" });
-  await api.updateChecklistItem("p", "t", "c", "i", { done: true });
+  await checklistsApi.updateChecklistItem("p", "t", "c", "i", { done: true });
   assert.match(
     calls.at(-1).url,
     /\/projects\/p\/tasks\/t\/checklists\/c\/items\/i$/,
   );
   assert.deepEqual(JSON.parse(calls.at(-1).init.body), { done: true });
-  await api.updateChecklistItem("p", "t", "c", "i", {
+  await checklistsApi.updateChecklistItem("p", "t", "c", "i", {
     content: "Review",
     position: 2.5,
   });
@@ -90,10 +97,10 @@ test("checklist, watcher and link writes use contract paths and payloads", async
     content: "Review",
     position: 2.5,
   });
-  await api.updateWatcher("p", "t", false);
+  await watchersApi.updateWatcher("p", "t", false);
   assert.equal(calls.at(-1).init.method, "PUT");
   assert.deepEqual(JSON.parse(calls.at(-1).init.body), { subscribed: false });
-  await api.createLink("p", "t", "other", "blocks");
+  await taskLinksApi.createLink("p", "t", "other", "blocks");
   assert.deepEqual(JSON.parse(calls.at(-1).init.body), {
     target_task_id: "other",
     kind: "blocks",
@@ -101,7 +108,7 @@ test("checklist, watcher and link writes use contract paths and payloads", async
 });
 
 test("saved view rename sends only the updated name", async () => {
-  await api.updateView("p", "v", { name: "Bản mới" });
+  await viewsApi.updateView("p", "v", { name: "Bản mới" });
   assert.match(calls.at(-1).url, /\/projects\/p\/views\/v$/);
   assert.equal(calls.at(-1).init.method, "PATCH");
   assert.deepEqual(JSON.parse(calls.at(-1).init.body), { name: "Bản mới" });
@@ -120,7 +127,7 @@ test("filtered layouts fetch every page with the same filters", async () => {
     return Response.json(page);
   };
   try {
-    const result = await api.listAllTasks("p", false, {
+    const result = await tasksApi.listAllTasks("p", false, {
       status_ids: ["a", "b"],
       include_archived: true,
     });

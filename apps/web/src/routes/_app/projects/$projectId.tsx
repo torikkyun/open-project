@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
-import { api } from "@/api";
+import { listProjects } from "@/api/endpoints/projects";
 import { useAuth } from "@/context/auth-provider";
 import {
   Breadcrumb,
@@ -56,7 +56,7 @@ function ProjectPage() {
   const [githubOpen, setGithubOpen] = useState(false);
   const projectsQuery = useQuery({
     queryKey: ["projects"],
-    queryFn: api.listProjects,
+    queryFn: listProjects,
     enabled: typeof window !== "undefined",
   });
   const project = projectsQuery.data?.find((item) => item.id === projectId);

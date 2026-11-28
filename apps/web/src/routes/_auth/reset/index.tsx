@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { KeyRound } from "lucide-react";
 
-import { api } from "@/api";
+import { confirmPasswordReset, requestPasswordReset } from "@/api/endpoints/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -66,7 +66,7 @@ function RequestResetForm() {
     setSubmitting(true);
     const form = new FormData(event.currentTarget);
     try {
-      await api.requestPasswordReset(String(form.get("email")));
+      await requestPasswordReset(String(form.get("email")));
       setSent(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không gửi được yêu cầu");
@@ -141,7 +141,7 @@ function ConfirmResetForm({ token }: { token: string }) {
     }
     setSubmitting(true);
     try {
-      await api.confirmPasswordReset(token, password);
+      await confirmPasswordReset(token, password);
       setDone(true);
     } catch (cause) {
       setError(

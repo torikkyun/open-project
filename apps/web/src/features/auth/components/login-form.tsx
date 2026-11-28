@@ -3,7 +3,9 @@ import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
 import { ArrowRight, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react"
 
-import { api, type User } from "@/api"
+import type { User } from "@/api/types/users";
+import { login } from "@/api/endpoints/auth";
+import { currentUser } from "@/api/endpoints/users";
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -43,11 +45,11 @@ export function LoginForm({
     setSubmitting(true)
     const form = new FormData(event.currentTarget)
     try {
-      await api.login(
+      await login(
         String(form.get("email")),
         String(form.get("password")),
       )
-      onAuthenticated(await api.currentUser())
+      onAuthenticated(await currentUser())
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Đăng nhập thất bại")
     } finally {

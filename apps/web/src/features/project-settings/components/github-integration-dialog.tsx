@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Info, RefreshCw } from "lucide-react";
 
-import { api, type Project, type ProjectUpdate } from "@/api";
+import type { Project, ProjectUpdate } from "@/api/types/projects";
+import { updateProject } from "@/api/endpoints/projects";
 import { apiUrl } from "@/api/client";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -52,7 +53,7 @@ export function GithubIntegrationDialog({
   const [secret, setSecret] = useState("");
   const [copied, setCopied] = useState(false);
   const mutation = useMutation({
-    mutationFn: (body: ProjectUpdate) => api.updateProject(project.id, body),
+    mutationFn: (body: ProjectUpdate) => updateProject(project.id, body),
     onSuccess: (updatedProject) => {
       queryClient.setQueryData<Project[]>(["projects"], (projects) =>
         projects?.map((item) =>

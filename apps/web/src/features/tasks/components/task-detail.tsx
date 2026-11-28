@@ -1,15 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
-import {
-  api,
-  type Comment,
-  type Task,
-  type TaskPriority,
-  type TaskUpdate,
-  type UUID,
-  type User,
-} from "@/api";
+import type { Comment, Task, TaskUpdate } from "@/api/types/tasks";
+import type { TaskPriority, UUID } from "@/api/types/common";
+import type { User } from "@/api/types/users";
+import { listStatuses } from "@/api/endpoints/statuses";
+import { archiveTask } from "@/api/endpoints/tasks";
+import { createComment, deleteComment, listComments, updateComment } from "@/api/endpoints/comments";
+import { listFeed } from "@/api/endpoints/feed";
 import { useAuth } from "@/context/auth-provider";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -150,7 +148,7 @@ function TaskDetail({
 }) {
   const statusesQuery = useQuery({
     queryKey: statusQueryKey(projectId),
-    queryFn: () => api.listStatuses(projectId),
+    queryFn: () => listStatuses(projectId),
   });
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? "");
@@ -159,7 +157,7 @@ function TaskDetail({
   const creator = membersById.get(task.created_by);
   const queryClient = useQueryClient();
   const archiveMutation = useMutation({
-    mutationFn: () => api.archiveTask(projectId, task.id, !task.archived_at),
+    mutationFn: () => archiveTask(projectId, task.id, !task.archived_at),
     onSuccess: (updated) => {
       queryClient.setQueryData(["task", projectId, task.id], updated);
       void queryClient.invalidateQueries({
@@ -404,15 +402,15 @@ function TaskComments({
   const queryKey = ["task-comments", projectId, taskId];
   const commentsQuery = useQuery({
     queryKey,
-    queryFn: () => api.listComments(projectId, taskId),
+    queryFn: () => listComments(projectId, taskId),
   });
   const feedQuery = useQuery({
     queryKey: ["task-collaboration", projectId, taskId, "feed"],
-    queryFn: () => api.listFeed(projectId, taskId),
+    queryFn: () => listFeed(projectId, taskId),
   });
   const createMutation = useMutation({
     mutationFn: (text: string) =>
-      api.createComment(projectId, taskId, {
+      createComment(projectId, taskId, {
         body: text,
         reply_to_id: replyTo?.id ?? null,
       }),
@@ -432,7 +430,7 @@ function TaskComments({
   });
   const editMutation = useMutation({
     mutationFn: ({ id, text }: { id: UUID; text: string }) =>
-      api.updateComment(projectId, taskId, id, text),
+      updateComment(projectId, taskId, id, text),
     onSuccess: () => {
       setEditing(null);
       void queryClient.invalidateQueries({ queryKey });
@@ -443,7 +441,7 @@ function TaskComments({
   });
   const deleteMutation = useMutation({
     mutationFn: (commentId: UUID) =>
-      api.deleteComment(projectId, taskId, commentId),
+      deleteComment(projectId, taskId, commentId),
     onSuccess: (_result, commentId) => {
       queryClient.setQueryData<Comment[]>(queryKey, (comments) =>
         comments?.filter(

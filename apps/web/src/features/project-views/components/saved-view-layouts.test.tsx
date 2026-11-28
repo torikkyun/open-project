@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
-import type { Task } from "@/api";
+import type { Task } from "@/api/types/tasks";
 import { SavedCalendar, SavedViewLayout } from "./saved-view-layouts";
 import { localDate } from "../utils/view-layout";
 import { ViewTypeControl, type ViewType } from "./view-type-control";

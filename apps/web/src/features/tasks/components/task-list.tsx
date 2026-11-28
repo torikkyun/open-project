@@ -17,7 +17,8 @@ import {
 } from "@tanstack/react-table";
 import { cn } from "cn";
 import { ChevronRight, GripVertical, Plus, RotateCw } from "lucide-react";
-import type { Task, UUID } from "@/api";
+import type { Task } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";

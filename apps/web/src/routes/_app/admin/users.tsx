@@ -16,7 +16,8 @@ import {
   UserRoundX,
 } from "lucide-react"
 
-import { api, type User, type UserCreate, type UserUpdate } from "@/api"
+import type { User, UserCreate, UserUpdate } from "@/api/types/users";
+import { createUser, deleteUser, listUsers, updateUser } from "@/api/endpoints/users";
 import { useAuth } from "@/context/auth-provider"
 import { UserAvatar } from "@/components/common/user-avatar"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -79,11 +80,11 @@ function AccountManagementPage() {
   const [statusFilter, setStatusFilter] = useState("all")
   const usersQuery = useQuery({
     queryKey: usersQueryKey,
-    queryFn: api.listUsers,
+    queryFn: listUsers,
     enabled: user?.role === "admin",
   })
   const createUserMutation = useMutation({
-    mutationFn: api.createUser,
+    mutationFn: createUser,
     onSuccess: (invite) => {
       queryClient.setQueryData<User[]>(usersQueryKey, (accounts) =>
         [...(accounts ?? []), invite.user].sort((a, b) =>
@@ -95,7 +96,7 @@ function AccountManagementPage() {
   })
   const updateUserMutation = useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: UserUpdate }) =>
-      api.updateUser(id, changes),
+      updateUser(id, changes),
     onSuccess: (updatedUser) => {
       queryClient.setQueryData<User[]>(usersQueryKey, (accounts) =>
         accounts
@@ -109,7 +110,7 @@ function AccountManagementPage() {
     },
   })
   const deleteUserMutation = useMutation({
-    mutationFn: api.deleteUser,
+    mutationFn: deleteUser,
     onSuccess: (_, deletedId) => {
       queryClient.setQueryData<User[]>(usersQueryKey, (accounts) =>
         accounts?.filter((account) => account.id !== deletedId),

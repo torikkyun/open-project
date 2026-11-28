@@ -24,7 +24,9 @@ import {
   RotateCw,
 } from "lucide-react";
 import { cn } from "cn";
-import type { ProjectStatus, Task, UUID } from "@/api";
+import type { ProjectStatus } from "@/api/types/projects";
+import type { Task } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {

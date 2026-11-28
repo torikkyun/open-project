@@ -1,4 +1,5 @@
-import type { ProjectStatus, Task } from "@/api";
+import type { ProjectStatus } from "@/api/types/projects";
+import type { Task } from "@/api/types/tasks";
 
 export function localDate(value: string | Date) {
   const date = value instanceof Date ? value : new Date(value);

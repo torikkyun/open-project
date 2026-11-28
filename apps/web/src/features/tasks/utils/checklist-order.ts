@@ -1,4 +1,4 @@
-import type { ChecklistItem } from "@/api";
+import type { ChecklistItem } from "@/api/types/tasks";
 
 export function positionForMove(
   items: ChecklistItem[],

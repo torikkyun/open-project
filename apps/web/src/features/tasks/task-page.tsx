@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { api, type TaskUpdate, type UUID, type User } from "@/api";
+import type { TaskUpdate } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
+import type { User } from "@/api/types/users";
+import { getTask, updateTask } from "@/api/endpoints/tasks";
+import { listMembers } from "@/api/endpoints/members";
+import { listProjects } from "@/api/endpoints/projects";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TaskDetailSheet } from "@/features/tasks/components/task-detail";
 
@@ -15,24 +20,24 @@ export function TaskPage({
   const client = useQueryClient();
   const task = useQuery({
     queryKey: ["task", projectId, taskId],
-    queryFn: () => api.getTask(projectId, taskId),
+    queryFn: () => getTask(projectId, taskId),
   });
   const members = useQuery({
     queryKey: ["project-members", projectId],
-    queryFn: () => api.listMembers(projectId),
+    queryFn: () => listMembers(projectId),
   });
   const projects = useQuery({
     queryKey: ["projects"],
-    queryFn: api.listProjects,
+    queryFn: listProjects,
   });
   const parent = useQuery({
     queryKey: ["task", projectId, task.data?.parent_task_id],
-    queryFn: () => api.getTask(projectId, task.data!.parent_task_id!),
+    queryFn: () => getTask(projectId, task.data!.parent_task_id!),
     enabled: !!task.data?.parent_task_id,
   });
   const mutation = useMutation({
     mutationFn: (changes: TaskUpdate) =>
-      api.updateTask(projectId, taskId, changes),
+      updateTask(projectId, taskId, changes),
     onSuccess: (updated) => {
       client.setQueryData(["task", projectId, taskId], updated);
       void client.invalidateQueries({ queryKey: ["project-tasks", projectId] });

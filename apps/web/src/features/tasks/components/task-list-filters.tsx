@@ -1,4 +1,5 @@
-import type { ProjectStatus, User } from "@/api";
+import type { ProjectStatus } from "@/api/types/projects";
+import type { User } from "@/api/types/users";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,

@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
-import { api, type Project, type UUID } from "@/api";
+import type { Project } from "@/api/types/projects";
+import type { UUID } from "@/api/types/common";
+import { addMember, listMemberCandidates, listMembers, removeMember } from "@/api/endpoints/members";
 import { useAuth } from "@/context/auth-provider";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -29,11 +31,11 @@ export function ProjectMembers({ project }: { project: Project }) {
 
   const membersQuery = useQuery({
     queryKey: memberQueryKey(project.id),
-    queryFn: () => api.listMembers(project.id),
+    queryFn: () => listMembers(project.id),
   });
   const candidatesQuery = useQuery({
     queryKey: candidateQueryKey(project.id),
-    queryFn: () => api.listMemberCandidates(project.id),
+    queryFn: () => listMemberCandidates(project.id),
     enabled: isOwner,
   });
   const members = membersQuery.data ?? [];
@@ -48,11 +50,11 @@ export function ProjectMembers({ project }: { project: Project }) {
   }
 
   const addMutation = useMutation({
-    mutationFn: (userId: UUID) => api.addMember(project.id, userId),
+    mutationFn: (userId: UUID) => addMember(project.id, userId),
     onSuccess: refresh,
   });
   const removeMutation = useMutation({
-    mutationFn: (userId: UUID) => api.removeMember(project.id, userId),
+    mutationFn: (userId: UUID) => removeMember(project.id, userId),
     onSuccess: refresh,
   });
   const error =

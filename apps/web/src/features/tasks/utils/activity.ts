@@ -1,4 +1,4 @@
-import type { Comment, TaskFeedItem } from "@/api";
+import type { Comment, TaskFeedItem } from "@/api/types/tasks";
 
 export const eventLabels: Record<string, string> = {
   created: "đã tạo công việc",

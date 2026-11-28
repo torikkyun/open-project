@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Paperclip, Trash2 } from "lucide-react";
-import { api, type UUID } from "@/api";
+import type { UUID } from "@/api/types/common";
+import { attachmentDownloadUrl, createAttachment, deleteAttachment, listAttachments } from "@/api/endpoints/attachments";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -30,16 +31,16 @@ export function TaskAttachments({
   const queryKey = attachmentQueryKey(projectId, taskId);
   const attachmentsQuery = useQuery({
     queryKey,
-    queryFn: () => api.listAttachments(projectId, taskId),
+    queryFn: () => listAttachments(projectId, taskId),
   });
   const uploadMutation = useMutation({
     mutationFn: (file: File) =>
-      api.createAttachment(projectId, taskId, file, commentId),
+      createAttachment(projectId, taskId, file, commentId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
   });
   const deleteMutation = useMutation({
     mutationFn: (attachmentId: UUID) =>
-      api.deleteAttachment(projectId, taskId, attachmentId),
+      deleteAttachment(projectId, taskId, attachmentId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
   });
 
@@ -91,7 +92,7 @@ export function TaskAttachments({
             <li key={item.id} className="flex items-center gap-2 text-sm">
               {/* ponytail: tải bằng link để trình duyệt tự lo tệp lớn; đổi sang fetch blob nếu cookie chuyển sang SameSite=strict. */}
               <a
-                href={api.attachmentDownloadUrl(projectId, taskId, item.id)}
+                href={attachmentDownloadUrl(projectId, taskId, item.id)}
                 download={item.original_name}
                 className="min-w-0 flex-1 truncate text-primary hover:underline"
               >

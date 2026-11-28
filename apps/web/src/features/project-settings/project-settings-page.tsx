@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ProjectStatus, type UUID } from "@/api";
+import type { ProjectStatus } from "@/api/types/projects";
+import type { UUID } from "@/api/types/common";
+import { createStatus, deleteStatus, listStatuses, reorderStatuses, updateStatus } from "@/api/endpoints/statuses";
+import { createLabel, deleteLabel, listLabels, updateLabel } from "@/api/endpoints/labels";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -34,11 +37,11 @@ export function ProjectSettings({
   const [labelColor, setLabelColor] = useState("#6b7280");
   const statuses = useQuery({
     queryKey: ["project-statuses", projectId],
-    queryFn: () => api.listStatuses(projectId),
+    queryFn: () => listStatuses(projectId),
   });
   const labels = useQuery({
     queryKey: ["project-labels", projectId],
-    queryFn: () => api.listLabels(projectId),
+    queryFn: () => listLabels(projectId),
   });
   const mutation = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
@@ -63,7 +66,7 @@ export function ProjectSettings({
     const next = index + step;
     if (next < 0 || next >= ids.length) return;
     [ids[index], ids[next]] = [ids[next], ids[index]];
-    mutation.mutate(() => api.reorderStatuses(projectId, ids));
+    mutation.mutate(() => reorderStatuses(projectId, ids));
   }
   function rename(
     event: FormEvent<HTMLFormElement>,
@@ -100,7 +103,7 @@ export function ProjectSettings({
                   className="flex flex-wrap items-center gap-2"
                   onSubmit={(event) =>
                     rename(event, (name) =>
-                      api.updateStatus(projectId, status.id, { name }),
+                      updateStatus(projectId, status.id, { name }),
                     )
                   }
                 >
@@ -127,7 +130,7 @@ export function ProjectSettings({
                     const category = event.target
                       .value as ProjectStatus["category"];
                     mutation.mutate(() =>
-                      api.updateStatus(projectId, status.id, { category }),
+                      updateStatus(projectId, status.id, { category }),
                     );
                   }}
                 >
@@ -148,7 +151,7 @@ export function ProjectSettings({
                   onChange={(event) => {
                     const color = event.target.value;
                     mutation.mutate(() =>
-                      api.updateStatus(projectId, status.id, { color }),
+                      updateStatus(projectId, status.id, { color }),
                     );
                   }}
                   className="w-12"
@@ -197,7 +200,7 @@ export function ProjectSettings({
                       )
                     )
                       mutation.mutate(() =>
-                        api.deleteStatus(projectId, status.id, moveTo),
+                        deleteStatus(projectId, status.id, moveTo),
                       );
                   }}
                 >
@@ -224,7 +227,7 @@ export function ProjectSettings({
               if (statusName.trim())
                 mutation.mutate(
                   () =>
-                    api.createStatus(projectId, {
+                    createStatus(projectId, {
                       name: statusName.trim(),
                       category: statusCategory,
                       color: statusColor,
@@ -295,7 +298,7 @@ export function ProjectSettings({
               className="flex items-center gap-2"
               onSubmit={(event) =>
                 rename(event, (name) =>
-                  api.updateLabel(projectId, label.id, { name }),
+                  updateLabel(projectId, label.id, { name }),
                 )
               }
             >
@@ -323,7 +326,7 @@ export function ProjectSettings({
               onChange={(event) => {
                 const color = event.target.value;
                 mutation.mutate(() =>
-                  api.updateLabel(projectId, label.id, { color }),
+                  updateLabel(projectId, label.id, { color }),
                 );
               }}
             />
@@ -334,7 +337,7 @@ export function ProjectSettings({
                 if (
                   window.confirm(`Xóa nhãn "${label.name}" khỏi mọi công việc?`)
                 )
-                  mutation.mutate(() => api.deleteLabel(projectId, label.id));
+                  mutation.mutate(() => deleteLabel(projectId, label.id));
               }}
             >
               Xóa
@@ -347,7 +350,7 @@ export function ProjectSettings({
             if (labelName.trim())
               mutation.mutate(
                 () =>
-                  api.createLabel(projectId, {
+                  createLabel(projectId, {
                     name: labelName.trim(),
                     color: labelColor,
                   }),

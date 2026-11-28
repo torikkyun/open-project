@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { api } from "@/api";
+import { listMyTasks } from "@/api/endpoints/tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 export function MyTasksPage() {
   const query = useQuery({
     queryKey: ["my-tasks"],
-    queryFn: () => api.listMyTasks(),
+    queryFn: () => listMyTasks(),
   });
   return (
     <main className="h-svh overflow-auto p-4 pt-14 sm:p-6 md:pt-6">

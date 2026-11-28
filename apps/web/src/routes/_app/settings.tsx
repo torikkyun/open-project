@@ -10,12 +10,10 @@ import {
   Trash2,
 } from "lucide-react";
 
-import {
-  api,
-  assetUrl,
-  type ApiToken,
-  type User,
-} from "@/api";
+import type { ApiToken, User } from "@/api/types/users";
+import { assetUrl } from "@/api/client";
+import { updateProfile } from "@/api/endpoints/users";
+import { createApiToken, deleteApiToken, listApiTokens } from "@/api/endpoints/api-tokens";
 import { apiUrl } from "@/api/client";
 import { useAuth } from "@/context/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -105,7 +103,7 @@ function ProfileCard({ user }: { user: User }) {
   const [avatarPreview, setAvatarPreview] = useState<string>();
   const [fileError, setFileError] = useState<string>();
   const mutation = useMutation({
-    mutationFn: () => api.updateProfile(fullName.trim(), avatar),
+    mutationFn: () => updateProfile(fullName.trim(), avatar),
     onSuccess: (nextUser) => {
       queryClient.setQueryData<User>(["auth", "currentUser"], nextUser);
       setAvatar(undefined);
@@ -267,10 +265,10 @@ function ApiTokensCard() {
   const [copied, setCopied] = useState<"token" | "mcp" | null>(null);
   const tokensQuery = useQuery({
     queryKey: apiTokenQueryKey,
-    queryFn: api.listApiTokens,
+    queryFn: listApiTokens,
   });
   const createMutation = useMutation({
-    mutationFn: api.createApiToken,
+    mutationFn: createApiToken,
     onSuccess: (result) => {
       queryClient.setQueryData<ApiToken[]>(apiTokenQueryKey, (tokens) => [
         ...(tokens ?? []),
@@ -279,7 +277,7 @@ function ApiTokensCard() {
     },
   });
   const deleteMutation = useMutation({
-    mutationFn: api.deleteApiToken,
+    mutationFn: deleteApiToken,
     onSuccess: (_result, tokenId) => {
       queryClient.setQueryData<ApiToken[]>(apiTokenQueryKey, (tokens) =>
         tokens?.filter((token) => token.id !== tokenId),
