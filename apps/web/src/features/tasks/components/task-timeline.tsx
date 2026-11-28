@@ -6,10 +6,9 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type ReactNode,
 } from "react";
 import { DragDropProvider, DragOverlay } from "@dnd-kit/react";
-import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { isSortable } from "@dnd-kit/react/sortable";
 import {
   createColumnHelper,
   rowSelectionFeature,
@@ -24,7 +23,6 @@ import {
   RotateCw,
 } from "lucide-react";
 import { cn } from "cn";
-import type { ProjectStatus } from "@/api/types/projects";
 import type { Task } from "@/api/types/tasks";
 import type { UUID } from "@/api/types/common";
 import { Button } from "@/components/ui/button";
@@ -57,196 +55,25 @@ import { TaskListFilters } from "./task-list-filters";
 import { TaskTitleInput } from "./task-title-input";
 import type { TaskListContext } from "./task-list-types";
 import { moveTask } from "../utils/task-list";
-import { dateValue } from "../utils/task-dates";
 import { QueryMessage } from "@/components/common/query-message";
 import { groupTasks, projectKeyPrefix } from "../utils/task";
 
-type TimelineScale = "weeks" | "months" | "quarters";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const scaleOptions: {
-  value: TimelineScale;
-  label: string;
-  dayWidth: number;
-}[] = [
-  { value: "weeks", label: "Tuần", dayWidth: 40 },
-  { value: "months", label: "Tháng", dayWidth: 18 },
-  { value: "quarters", label: "Quý", dayWidth: 7 },
-];
+import {
+  DAY_MS,
+  barClass,
+  dateText,
+  dayLabel,
+  getTimelineDays,
+  taskDate,
+  monthSegments,
+  scaleOptions,
+  weekSegments,
+  type TimelineScale,
+} from "./timeline/timeline-scale";
+import { SortableTimelineRow } from "./timeline/sortable-timeline-row";
 
 const taskFeatures = tableFeatures({ rowSelectionFeature });
 const columnHelper = createColumnHelper<typeof taskFeatures, Task>();
-
-function utcToday() {
-  const now = new Date();
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-}
-
-function taskDate(value: string | null) {
-  if (!value) return null;
-  const day = value.slice(0, 10);
-  const date = new Date(`${day}T00:00:00.000Z`);
-  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day
-    ? null
-    : date;
-}
-
-function startOfPeriod(date: Date, scale: TimelineScale) {
-  const start = new Date(date);
-  if (scale === "weeks") {
-    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
-  } else if (scale === "months") {
-    start.setUTCDate(1);
-  } else {
-    start.setUTCDate(1);
-    start.setUTCMonth(Math.floor(start.getUTCMonth() / 3) * 3);
-  }
-  return start;
-}
-
-function addPeriods(date: Date, scale: TimelineScale, count: number) {
-  const result = new Date(date);
-  if (scale === "weeks") {
-    result.setUTCDate(result.getUTCDate() + count * 7);
-  } else {
-    result.setUTCMonth(
-      result.getUTCMonth() + count * (scale === "months" ? 1 : 3),
-    );
-  }
-  return result;
-}
-
-function getTimelineDays(tasks: Task[], scale: TimelineScale) {
-  const today = utcToday();
-  const datedTasks = tasks.flatMap((task) => {
-    const start = taskDate(task.start_at);
-    const due = taskDate(task.due_at);
-    return start && due && due >= start ? [start, due] : [];
-  });
-  const earliest = datedTasks.reduce(
-    (date, next) => (next < date ? next : date),
-    today,
-  );
-  const latest = datedTasks.reduce(
-    (date, next) => (next > date ? next : date),
-    today,
-  );
-  const first = addPeriods(startOfPeriod(earliest, scale), scale, -1);
-  const end = addPeriods(startOfPeriod(latest, scale), scale, 2);
-  const days: Date[] = [];
-  for (let time = first.getTime(); time < end.getTime(); time += DAY_MS) {
-    days.push(new Date(time));
-  }
-  return { first, end, days, today };
-}
-
-function monthName(day: Date) {
-  return day.toLocaleDateString("vi-VN", {
-    month: "short",
-    timeZone: "UTC",
-  });
-}
-
-function monthSegments(days: Date[]) {
-  const segments: { key: string; label: string; count: number }[] = [];
-  for (const day of days) {
-    const key = `${day.getUTCFullYear()}-${day.getUTCMonth()}`;
-    const previous = segments[segments.length - 1];
-    if (previous?.key === key) {
-      previous.count += 1;
-    } else {
-      segments.push({
-        key,
-        label: day.toLocaleDateString("vi-VN", {
-          month: "short",
-          year: "numeric",
-          timeZone: "UTC",
-        }),
-        count: 1,
-      });
-    }
-  }
-  return segments;
-}
-
-// Nhãn theo tuần kiểu Jira: tuần vắt qua hai tháng hiện "thg 9 / thg 10", các
-// tuần còn lại chỉ hiện tên tháng.
-function weekSegments(days: Date[]) {
-  const segments: { key: string; label: string; count: number }[] = [];
-  for (let index = 0; index < days.length; index += 7) {
-    const week = days.slice(index, index + 7);
-    const start = monthName(week[0]);
-    const end = monthName(week[week.length - 1]);
-    segments.push({
-      key: week[0].toISOString(),
-      label: start === end ? start : `${start} / ${end}`,
-      count: week.length,
-    });
-  }
-  return segments;
-}
-
-function dayLabel(day: Date, scale: TimelineScale) {
-  if (scale === "months" && day.getUTCDay() !== 1 && day.getUTCDate() !== 1) {
-    return null;
-  }
-  if (scale === "quarters" && day.getUTCDate() !== 1) return null;
-  return scale === "quarters" ? monthName(day) : day.getUTCDate();
-}
-
-function dateText(date: Date) {
-  return date.toLocaleDateString("vi-VN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-function barClass(category: ProjectStatus["category"] | undefined) {
-  if (category === "started") return "bg-primary";
-  if (category === "completed") return "bg-primary/40";
-  return "bg-muted-foreground/40";
-}
-
-function SortableTimelineRow({
-  task,
-  index,
-  disabled,
-  draggedGroup,
-  hiddenChild,
-  children,
-}: {
-  task: Task;
-  index: number;
-  disabled: boolean;
-  draggedGroup: boolean;
-  hiddenChild: boolean;
-  children: (handleRef: (element: Element | null) => void) => ReactNode;
-}) {
-  const { ref, handleRef, isDragging } = useSortable<{
-    parentTaskId: UUID | null;
-  }>({
-    id: task.id,
-    index,
-    group: task.parent_task_id ?? "root",
-    data: { parentTaskId: task.parent_task_id },
-    accept: (source) => source.data.parentTaskId === task.parent_task_id,
-    disabled,
-  });
-
-  return (
-    <TableRow
-      ref={ref}
-      className="group/task-row h-12 data-[dragging=true]:opacity-40 data-[dragged-group=true]:invisible data-[hidden-child=true]:hidden"
-      data-dragging={isDragging}
-      data-dragged-group={draggedGroup}
-      data-hidden-child={hiddenChild}
-    >
-      {children(handleRef)}
-    </TableRow>
-  );
-}
 
 export function ProjectTimeline({
   projectId,
@@ -268,7 +95,7 @@ export function ProjectTimeline({
   const leftColumnRef = useRef<HTMLDivElement>(null);
 
   const taskData = useProjectTasks(projectId);
-  const { tasks, membersById } = taskData;
+  const { tasks } = taskData;
 
   const taskGroups = useMemo(() => groupTasks(tasks), [tasks]);
   const memberItems = useMemo(
