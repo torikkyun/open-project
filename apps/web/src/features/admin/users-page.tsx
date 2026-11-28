@@ -1,57 +1,16 @@
-import { useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router";
 import {
   useDeferredValue,
   useEffect,
   useMemo,
   useState,
   type FormEvent,
-} from "react"
-import {
-  Pencil,
-  Plus,
-  RotateCw,
-  Trash2,
-  UserRoundCheck,
-  UserRoundX,
-} from "lucide-react"
+} from "react";
+import { Plus, RotateCw } from "lucide-react";
 
 import type { User, UserCreate, UserUpdate } from "@/api/types/users";
-import {
-  useCreateUser,
-  useDeleteUser,
-  useUpdateUser,
-  useUsers,
-} from "@/services/users.service"
-import { useAuth } from "@/context/auth-provider"
-import { UserAvatar } from "@/components/common/user-avatar"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -59,35 +18,44 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-
-type AccountDialog =
-  | { type: "create" }
-  | { type: "edit"; account: User }
-  | null
+} from "@/components/ui/table";
+import { useAuth } from "@/context/auth-provider";
+import {
+  useCreateUser,
+  useDeleteUser,
+  useUpdateUser,
+  useUsers,
+} from "@/services/users.service";
+import { DeleteUserDialog } from "./components/delete-user-dialog";
+import { UserFilters } from "./components/user-filters";
+import {
+  UserFormDialog,
+  type AccountDialog,
+} from "./components/user-form-dialog";
+import { UserRow } from "./components/user-row";
 
 export function UsersPage() {
-  const { user, login } = useAuth()
-  const navigate = useNavigate()
-  const [accountDialog, setAccountDialog] = useState<AccountDialog>(null)
-  const [deleteTarget, setDeleteTarget] = useState<User | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [search, setSearch] = useState("")
-  const [roleFilter, setRoleFilter] = useState("all")
-  const [statusFilter, setStatusFilter] = useState("all")
-  const usersQuery = useUsers(user?.role === "admin")
-  const createUserMutation = useCreateUser()
-  const updateUserMutation = useUpdateUser()
-  const deleteUserMutation = useDeleteUser()
+  const { user, login } = useAuth();
+  const navigate = useNavigate();
+  const [accountDialog, setAccountDialog] = useState<AccountDialog>(null);
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const usersQuery = useUsers(user?.role === "admin");
+  const createUserMutation = useCreateUser();
+  const updateUserMutation = useUpdateUser();
+  const deleteUserMutation = useDeleteUser();
 
   useEffect(() => {
     if (user && user.role !== "admin") {
-      void navigate({ to: "/", replace: true })
+      void navigate({ to: "/", replace: true });
     }
-  }, [navigate, user])
+  }, [navigate, user]);
 
-  const accounts = usersQuery.data ?? []
-  const normalizedSearch = useDeferredValue(search).trim().toLocaleLowerCase()
+  const accounts = usersQuery.data ?? [];
+  const normalizedSearch = useDeferredValue(search).trim().toLocaleLowerCase();
   const filteredAccounts = useMemo(
     () =>
       accounts.filter(
@@ -97,48 +65,64 @@ export function UsersPage() {
             account.email.toLocaleLowerCase().includes(normalizedSearch)) &&
           (roleFilter === "all" || account.role === roleFilter) &&
           (statusFilter === "all" ||
-            (statusFilter === "active" ? account.is_active : !account.is_active)),
+            (statusFilter === "active"
+              ? account.is_active
+              : !account.is_active)),
       ),
     [accounts, normalizedSearch, roleFilter, statusFilter],
-  )
+  );
 
-  if (user?.role !== "admin") return null
+  if (user?.role !== "admin") return null;
 
   const activeAdminCount = accounts.filter(
     (account) => account.role === "admin" && account.is_active,
-  ).length
+  ).length;
   const canRemoveAdmin = (account: User) =>
-    account.role !== "admin" ||
-    !account.is_active ||
-    activeAdminCount > 1
-  const mutationError = updateUserMutation.error ?? createUserMutation.error
+    account.role !== "admin" || !account.is_active || activeAdminCount > 1;
+  const mutationError = updateUserMutation.error ?? createUserMutation.error;
+  const savingAccount =
+    createUserMutation.isPending || updateUserMutation.isPending;
+  const invite = createUserMutation.data;
+
+  function openCreateDialog() {
+    createUserMutation.reset();
+    updateUserMutation.reset();
+    setCopied(false);
+    setAccountDialog({ type: "create" });
+  }
+
+  function openEditDialog(account: User) {
+    createUserMutation.reset();
+    updateUserMutation.reset();
+    setAccountDialog({ type: "edit", account });
+  }
 
   function submitAccount(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!accountDialog) return
-    const form = new FormData(event.currentTarget)
+    event.preventDefault();
+    if (!accountDialog) return;
+    const form = new FormData(event.currentTarget);
     if (accountDialog.type === "create") {
       const account: UserCreate = {
         email: String(form.get("email")),
         full_name: String(form.get("full_name")),
-      }
-      createUserMutation.mutate(account)
-      return
+      };
+      createUserMutation.mutate(account);
+      return;
     }
 
     const changes: UserUpdate = {
       full_name: String(form.get("full_name")),
       role: String(form.get("role")) as User["role"],
-    }
+    };
     updateUserMutation.mutate(
       { id: accountDialog.account.id, changes },
       {
         onSuccess: (updated) => {
-          if (updated.id === user?.id) login(updated)
-          setAccountDialog(null)
+          if (updated.id === user?.id) login(updated);
+          setAccountDialog(null);
         },
       },
-    )
+    );
   }
 
   function toggleActive(account: User) {
@@ -149,15 +133,18 @@ export function UsersPage() {
       },
       {
         onSuccess: (updated) => {
-          if (updated.id === user?.id) login(updated)
+          if (updated.id === user?.id) login(updated);
         },
       },
-    )
+    );
   }
 
-  const savingAccount =
-    createUserMutation.isPending || updateUserMutation.isPending
-  const invite = createUserMutation.data
+  function confirmDelete() {
+    if (!deleteTarget) return;
+    deleteUserMutation.mutate(deleteTarget.id, {
+      onSuccess: () => setDeleteTarget(null),
+    });
+  }
 
   return (
     <main className="flex h-svh min-h-0 flex-col gap-2 overflow-hidden bg-muted/20 p-4 pt-14 sm:p-6 md:pt-6">
@@ -168,49 +155,21 @@ export function UsersPage() {
             Xem, tạo và quản lý quyền truy cập của thành viên.
           </p>
         </div>
-        <Button
-          onClick={() => {
-            createUserMutation.reset()
-            updateUserMutation.reset()
-            setCopied(false)
-            setAccountDialog({ type: "create" })
-          }}
-        >
+        <Button onClick={openCreateDialog}>
           <Plus data-icon="inline-start" />
           Tạo tài khoản
         </Button>
       </header>
 
       <section className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col gap-2 overflow-hidden rounded-lg border bg-background p-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Tìm theo tên hoặc email"
-            aria-label="Tìm theo tên hoặc email"
-            className="min-w-52 flex-1 sm:max-w-xs"
-          />
-          <NativeSelect
-            value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
-            aria-label="Lọc theo vai trò"
-            className="min-w-36"
-          >
-            <NativeSelectOption value="all">Mọi vai trò</NativeSelectOption>
-            <NativeSelectOption value="admin">Quản trị viên</NativeSelectOption>
-            <NativeSelectOption value="employee">Nhân viên</NativeSelectOption>
-          </NativeSelect>
-          <NativeSelect
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            aria-label="Lọc theo trạng thái"
-            className="min-w-36"
-          >
-            <NativeSelectOption value="all">Mọi trạng thái</NativeSelectOption>
-            <NativeSelectOption value="active">Đang hoạt động</NativeSelectOption>
-            <NativeSelectOption value="inactive">Đã khóa</NativeSelectOption>
-          </NativeSelect>
-        </div>
+        <UserFilters
+          search={search}
+          onSearchChange={setSearch}
+          roleFilter={roleFilter}
+          onRoleChange={setRoleFilter}
+          statusFilter={statusFilter}
+          onStatusChange={setStatusFilter}
+        />
 
         {mutationError && !accountDialog && !deleteTarget && (
           <Alert variant="destructive">
@@ -266,95 +225,21 @@ export function UsersPage() {
               </TableRow>
             ) : (
               filteredAccounts.map((account) => (
-                <TableRow key={account.id}>
-                  <TableCell>
-                    <div className="flex min-w-48 items-center gap-2">
-                      <UserAvatar user={account} />
-                      <div className="flex min-w-0 flex-col gap-1">
-                        <span className="font-medium">
-                          {account.full_name}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {account.email}
-                        </span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
-                      {account.role === "admin" ? "Quản trị viên" : "Nhân viên"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={account.is_active ? "secondary" : "outline"}
-                      className="text-muted-foreground"
-                    >
-                      {account.is_active ? "Đang hoạt động" : "Đã khóa"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Sửa ${account.full_name}`}
-                        title="Sửa tài khoản"
-                        disabled={savingAccount}
-                        onClick={() => {
-                          createUserMutation.reset()
-                          updateUserMutation.reset()
-                          setAccountDialog({ type: "edit", account })
-                        }}
-                      >
-                        <Pencil aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={
-                          account.is_active
-                            ? `Khóa ${account.full_name}`
-                            : `Mở khóa ${account.full_name}`
-                        }
-                        title={
-                          account.is_active
-                            ? "Khóa tài khoản"
-                            : "Mở khóa tài khoản"
-                        }
-                        disabled={
-                          updateUserMutation.isPending ||
-                          account.id === user.id ||
-                          !canRemoveAdmin(account)
-                        }
-                        onClick={() => toggleActive(account)}
-                      >
-                        {account.is_active ? (
-                          <UserRoundX aria-hidden="true" />
-                        ) : (
-                          <UserRoundCheck aria-hidden="true" />
-                        )}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Xóa ${account.full_name}`}
-                        title="Xóa tài khoản"
-                        disabled={
-                          deleteUserMutation.isPending ||
-                          account.id === user.id ||
-                          !canRemoveAdmin(account)
-                        }
-                        onClick={() => {
-                          deleteUserMutation.reset()
-                          setDeleteTarget(account)
-                        }}
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <UserRow
+                  key={account.id}
+                  account={account}
+                  currentUserId={user.id}
+                  savingAccount={savingAccount}
+                  updatePending={updateUserMutation.isPending}
+                  deletePending={deleteUserMutation.isPending}
+                  canRemoveAdmin={canRemoveAdmin(account)}
+                  onEdit={() => openEditDialog(account)}
+                  onToggleActive={() => toggleActive(account)}
+                  onDelete={() => {
+                    deleteUserMutation.reset();
+                    setDeleteTarget(account);
+                  }}
+                />
               ))
             )}
           </TableBody>
@@ -377,202 +262,28 @@ export function UsersPage() {
         </div>
       </section>
 
-      <Dialog
-        open={accountDialog !== null}
-        onOpenChange={(open) => {
-          if (!open && !savingAccount) setAccountDialog(null)
+      <UserFormDialog
+        accountDialog={accountDialog}
+        invite={invite}
+        copied={copied}
+        saving={savingAccount}
+        error={mutationError}
+        canRemoveAdmin={canRemoveAdmin}
+        onSubmit={submitAccount}
+        onClose={() => setAccountDialog(null)}
+        onCopy={() => {
+          if (!invite) return;
+          void navigator.clipboard.writeText(invite.reset_url);
+          setCopied(true);
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {accountDialog?.type === "create"
-                ? "Tạo tài khoản"
-                : "Sửa tài khoản"}
-            </DialogTitle>
-            <DialogDescription>
-              {invite
-                ? "Sao chép liên kết đặt lại mật khẩu để gửi cho thành viên."
-                : accountDialog?.type === "create"
-                  ? "Nhập email và họ tên; hệ thống tự sinh mật khẩu và gửi liên kết đặt lại."
-                  : "Cập nhật thông tin và vai trò tài khoản."}
-            </DialogDescription>
-          </DialogHeader>
-          {invite ? (
-            <div className="flex flex-col gap-4">
-              <p className="text-sm">
-                Đã tạo tài khoản{" "}
-                <span className="font-medium">{invite.user.full_name}</span>.
-                Hệ thống đã sinh mật khẩu và gửi liên kết đặt lại mật khẩu tới{" "}
-                {invite.user.email}.
-              </p>
-              <Field>
-                <FieldLabel htmlFor="account-reset-link">
-                  Liên kết đặt lại mật khẩu
-                </FieldLabel>
-                <InputGroup>
-                  <InputGroupInput
-                    id="account-reset-link"
-                    readOnly
-                    value={invite.reset_url}
-                  />
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(invite.reset_url)
-                        setCopied(true)
-                      }}
-                    >
-                      {copied ? "Đã sao chép" : "Sao chép"}
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                </InputGroup>
-                <FieldDescription>
-                  Liên kết chỉ dùng được một lần. Gửi cho thành viên nếu email
-                  không tới.
-                </FieldDescription>
-              </Field>
-              <DialogFooter>
-                <Button type="button" onClick={() => setAccountDialog(null)}>
-                  Đóng
-                </Button>
-              </DialogFooter>
-            </div>
-          ) : accountDialog ? (
-            <form onSubmit={submitAccount} className="flex flex-col gap-4">
-              {(createUserMutation.error ?? updateUserMutation.error) && (
-                <p role="alert" className="text-sm text-destructive">
-                  {(createUserMutation.error ?? updateUserMutation.error)
-                    ?.message}
-                </p>
-              )}
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="account-name">Họ và tên</FieldLabel>
-                  <Input
-                    id="account-name"
-                    name="full_name"
-                    defaultValue={
-                      accountDialog.type === "edit"
-                        ? accountDialog.account.full_name
-                        : ""
-                    }
-                    required
-                    maxLength={160}
-                  />
-                </Field>
-                {accountDialog.type === "create" ? (
-                  <Field>
-                    <FieldLabel htmlFor="account-email">Email</FieldLabel>
-                    <Input
-                      id="account-email"
-                      name="email"
-                      type="email"
-                      required
-                      maxLength={320}
-                    />
-                    <FieldDescription>
-                      Mật khẩu do hệ thống sinh và gửi qua email đặt lại.
-                    </FieldDescription>
-                  </Field>
-                ) : (
-                  <>
-                    <Field>
-                      <FieldLabel htmlFor="account-email">Email</FieldLabel>
-                      <Input
-                        id="account-email"
-                        readOnly
-                        value={accountDialog.account.email}
-                      />
-                      <FieldDescription>
-                        Tạm thời chưa đổi được email.
-                      </FieldDescription>
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="account-role">Vai trò</FieldLabel>
-                      <NativeSelect
-                        id="account-role"
-                        name="role"
-                        defaultValue={accountDialog.account.role}
-                      >
-                        <NativeSelectOption value="admin">
-                          Quản trị viên
-                        </NativeSelectOption>
-                        <NativeSelectOption
-                          value="employee"
-                          disabled={
-                            !canRemoveAdmin(accountDialog.account) &&
-                            accountDialog.account.role === "admin"
-                          }
-                        >
-                          Nhân viên
-                        </NativeSelectOption>
-                      </NativeSelect>
-                    </Field>
-                  </>
-                )}
-              </FieldGroup>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={savingAccount}
-                  onClick={() => setAccountDialog(null)}
-                >
-                  Hủy
-                </Button>
-                <Button type="submit" disabled={savingAccount}>
-                  {savingAccount ? "Đang lưu..." : "Lưu"}
-                </Button>
-              </DialogFooter>
-            </form>
-          ) : null}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && !deleteUserMutation.isPending) setDeleteTarget(null)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Xóa tài khoản?</DialogTitle>
-            <DialogDescription>
-              Xóa {deleteTarget?.full_name} không thể hoàn tác. Tài khoản có dữ
-              liệu dự án hoặc công việc không thể bị xóa.
-            </DialogDescription>
-          </DialogHeader>
-          {deleteUserMutation.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {deleteUserMutation.error.message}
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={deleteUserMutation.isPending}
-              onClick={() => setDeleteTarget(null)}
-            >
-              Hủy
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={!deleteTarget || deleteUserMutation.isPending}
-              onClick={() => {
-                if (!deleteTarget) return
-                deleteUserMutation.mutate(deleteTarget.id, {
-                  onSuccess: () => setDeleteTarget(null),
-                })
-              }}
-            >
-              {deleteUserMutation.isPending ? "Đang xóa..." : "Xóa tài khoản"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      />
+      <DeleteUserDialog
+        target={deleteTarget}
+        pending={deleteUserMutation.isPending}
+        error={deleteUserMutation.error}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
     </main>
-  )
+  );
 }
