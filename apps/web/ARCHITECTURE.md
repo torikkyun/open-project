@@ -1,41 +1,69 @@
 # Kiến trúc frontend Open Project
 
-Frontend là ứng dụng React dùng TanStack Start, Router và Query. Backend là
-FastAPI; `docs/api-contract.md` và `docs/openapi.yaml` là contract M1.
+Frontend là ứng dụng React dùng TanStack Start, Router và Query. Backend là FastAPI;
+`docs/api-contract.md` và `docs/openapi.yaml` là contract M1.
+
+> Cấu trúc dưới đây là đích đang được chuyển dần theo `REORG_PLAN.md`.
 
 ## Cấu trúc
 
-- `src/routes/`: route TanStack và provider gốc. Route kết nối trang với URL.
-- `src/features/projects/`: chức năng dự án và công việc.
-- `src/features/inbox/`: chức năng hộp thư.
-- `src/api/`: HTTP client, endpoint và kiểu dữ liệu API.
-- `src/components/ui/`: component shadcn; `src/components/` chứa phần dùng chung.
+- `src/routes/`: route TanStack, mỏng (≤ 30 dòng): nhận params và mount feature page.
+- `src/features/<domain>/`: một domain nghiệp vụ, gồm `<domain>-page.tsx` (màn hình), `components/`,
+  `hooks/` (chỉ UI state), `utils/` (helper riêng của domain).
+- `src/services/`: server state với TanStack Query — hook đọc/ghi, helper invalidate và
+  `query-keys.ts` là nơi duy nhất khai báo query key.
+- `src/api/`: ranh giới HTTP. `client.ts` là transport; `endpoints/<domain>.ts` là hàm gọi API;
+  `types/<domain>.ts` là DTO. Không có barrel `index.ts`.
+- `src/context/`: React context dùng toàn app (hiện có `auth-provider`).
+- `src/components/ui/`: component shadcn, không sửa tay. `components/common/` là phần dùng chung
+  theo mục đích; `components/layout/` là khung ứng dụng.
+- `src/hooks/`, `src/lib/`, `src/utils/`: hook và helper dùng chung. `lib/` bọc package ngoài
+  (`cn`, theme, query client); `utils/` là helper tự viết (ngày tháng, project key).
 - `src/assets/styles/globals.css`: Tailwind và design token.
-- `src/hooks/`, `src/lib/`, `src/utils/`: mã dùng chung ngoài feature.
 
-Mỗi feature giữ component, hook, service và tiện ích riêng. Import nội bộ dùng
-đường dẫn tương đối; shared layer không import feature. Chỉ đưa phần dùng chung
-lên shared layer khi có ít nhất hai nơi cần. Không tạo thư mục rỗng.
+## Ranh giới
+
+- Route không chứa nghiệp vụ; feature không import feature khác. Một ngoại lệ một chiều:
+  `features/projects` (project shell) được import `tasks`, `project-views`, `project-settings`,
+  `members`; không feature nào import ngược lại `projects`.
+- Shared layer (`components`, `hooks`, `lib`, `utils`, `services`, `context`, `api`) không import
+  `features/*`.
+- Luồng dữ liệu: component → service hook → `api/endpoints` → `api/client`. Component không gọi
+  `useQuery`/`useMutation` trực tiếp và không tự viết query key.
+- Chỉ đưa một phần lên shared layer khi có ít nhất hai nơi cần. Không tạo thư mục rỗng.
+
+## Quy ước file
+
+- Một component một file. Component ≤ 150 dòng (trần 200), page composition ≤ 250, hook ≤ 150,
+  service ≤ 200.
+- Tên file kebab-case; hook `use-*.ts`; service `*.service.ts`; helper thuần đặt tên theo nghiệp vụ
+  (`task-filter.ts`, `view-layout.ts`). Không dùng `index.tsx` cho component.
+- Import trong cùng feature dùng đường dẫn tương đối; ra ngoài feature dùng alias `@/`.
+- Mỗi domain API một file endpoint, có test riêng khi logic đáng test.
 
 ## Dữ liệu và xác thực
 
-HTTP client gửi cookie, thử refresh khi phiên hết hạn và hiển thị lỗi API.
-TanStack Query quản lý dữ liệu server và cache theo dự án. Mutation phải báo lỗi;
-optimistic update phải rollback khi thất bại. API kiểm tra quyền, frontend chỉ
-điều chỉnh các điều khiển theo quyền.
+HTTP client gửi cookie, thử refresh khi phiên hết hạn và hiển thị lỗi API. TanStack Query quản lý
+dữ liệu server và cache theo dự án. Mutation phải báo lỗi; optimistic update phải rollback khi thất
+bại và chỉ nằm trong service. API kiểm tra quyền, frontend chỉ điều chỉnh các điều khiển theo quyền.
 
-Status, label và view thuộc dự án. Ghi trạng thái task bằng `status_id`; danh
-sách status do API quyết định. Danh sách API là mảng, phân trang bằng `offset`
-và `limit`. Reorder cần đủ task đang hoạt động cùng cấp, kể cả task bị lọc ẩn.
-Saved view lưu cả bộ lọc và kiểu hiển thị. Danh sách phân trang; bảng, dòng thời
-gian và lịch tải đủ các trang theo bộ lọc từ API. Lịch dùng hạn chót và hiển thị
-ngày theo múi giờ trình duyệt.
+Status, label và view thuộc dự án. Ghi trạng thái task bằng `status_id`; danh sách status do API
+quyết định. Danh sách API là mảng, phân trang bằng `offset` và `limit`. Reorder cần đủ task đang
+hoạt động cùng cấp, kể cả task bị lọc ẩn. Saved view lưu cả bộ lọc và kiểu hiển thị. Danh sách phân
+trang; bảng, dòng thời gian và lịch tải đủ các trang theo bộ lọc từ API. Lịch dùng hạn chót và hiển
+thị ngày theo múi giờ trình duyệt.
 
-TanStack Start có server render: không đọc `window`, `document` hoặc storage
-trong render nếu không có bảo vệ. Không chia sẻ cache người dùng giữa request.
+TanStack Start có server render: không đọc `window`, `document` hoặc storage trong render nếu không
+có bảo vệ. Không chia sẻ cache người dùng giữa request.
+
+## Test
+
+- Logic thuần: `node --test`, file `*.test.mjs` cạnh file nguồn.
+- Component/hành vi: vitest, file `*.test.tsx` cạnh component.
+- `vitest.config.ts` ép `NODE_ENV=development`: bản React production không có `act`, Testing
+  Library sẽ lỗi nếu shell đặt `NODE_ENV=production`.
 
 ## Giao diện
 
-shadcn cung cấp component đã được theme; ui-sdk cung cấp hành vi khi phù hợp.
-Không lồng hai primitive tương tác cùng chức năng. Quy tắc thị giác và
-accessibility nằm trong `DESIGN.md`.
+shadcn cung cấp component đã được theme; ui-sdk cung cấp hành vi khi phù hợp. Không lồng hai
+primitive tương tác cùng chức năng. Quy tắc thị giác và accessibility nằm trong `DESIGN.md`.
