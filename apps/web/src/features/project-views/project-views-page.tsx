@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import type { TaskPriority, UUID } from "@/api/types/common";
-import type { ViewFilters } from "@/api/types/projects";
+import type { UUID } from "@/api/types/common";
+import type { ProjectView, ViewFilters } from "@/api/types/projects";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-provider";
 import { useProjectLabels } from "@/services/labels.service";
 import { useProjectMembers } from "@/services/members.service";
@@ -13,39 +15,10 @@ import {
   useUpdateView,
   useViewTasks,
 } from "@/services/views.service";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { SavedViewActions } from "./components/saved-view-actions";
 import { SavedViewLayout } from "./components/saved-view-layout";
-import { ViewTypeControl, type ViewType } from "./components/view-type-control";
-
-const priorities: { value: TaskPriority; label: string }[] = [
-  { value: "none", label: "Không" },
-  { value: "low", label: "Thấp" },
-  { value: "medium", label: "Trung bình" },
-  { value: "high", label: "Cao" },
-  { value: "highest", label: "Khẩn cấp" },
-];
-
-function dateTimeInput(value: string | null | undefined) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
+import { ViewFilterForm } from "./components/view-filter-form";
+import type { ViewType } from "./components/view-type-control";
 
 export function ProjectViews({
   projectId,
@@ -75,7 +48,7 @@ export function ProjectViews({
   const writes = [createView, updateView, deleteView];
   const busy = writes.some((mutation) => mutation.isPending);
   const selected = views.data?.find((view) => view.id === viewId);
-  const canEdit = selected && (selected.created_by === user?.id || isOwner);
+  const canEdit = !!selected && (selected.created_by === user?.id || isOwner);
   const error =
     views.error ??
     statuses.error ??
@@ -83,18 +56,18 @@ export function ProjectViews({
     members.error ??
     tasks.error ??
     writes.map((mutation) => mutation.error).find(Boolean);
-  const change = (next: ViewFilters) => {
+
+  function change(next: ViewFilters) {
     setFilters(next);
     setOffset(0);
-  };
-  const toggle = (
-    values: string[] | undefined,
-    value: string,
-    checked: boolean,
-  ) =>
-    checked
-      ? [...(values ?? []), value]
-      : (values ?? []).filter((id) => id !== value);
+  }
+
+  function selectView(view: ProjectView | undefined) {
+    setViewId(view?.id ?? "");
+    setSelectedName(view?.name ?? "");
+    setViewType(view?.view_type ?? "list");
+    change(view?.filters ?? {});
+  }
 
   return (
     <section className="flex flex-col gap-5 overflow-auto p-4">
@@ -103,319 +76,73 @@ export function ProjectViews({
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       )}
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="saved-view">Bộ lọc đã lưu</FieldLabel>
-          <NativeSelect
-            id="saved-view"
-            value={viewId}
-            onChange={(event) => {
-              const view = views.data?.find(
-                (item) => item.id === event.target.value,
-              );
-              setViewId(event.target.value);
-              setSelectedName(view?.name ?? "");
-              setViewType(view?.view_type ?? "list");
-              change(view?.filters ?? {});
-            }}
-          >
-            <NativeSelectOption value="">Bộ lọc mới</NativeSelectOption>
-            {views.data?.map((view) => (
-              <NativeSelectOption key={view.id} value={view.id}>
-                {view.name}
-                {view.is_private ? " (riêng tư)" : ""}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel>Kiểu hiển thị</FieldLabel>
-          <ViewTypeControl
-            value={viewType}
-            onChange={(value) => {
-              setViewType(value);
-              setOffset(0);
-            }}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="view-search">Tìm công việc</FieldLabel>
-          <Input
-            id="view-search"
-            maxLength={200}
-            value={filters.q ?? ""}
-            onChange={(event) => change({ ...filters, q: event.target.value })}
-          />
-        </Field>
-        <FieldSet>
-          <FieldLegend>Trạng thái</FieldLegend>
-          <div className="flex flex-wrap gap-4">
-            {statuses.data?.map((status) => (
-              <label key={status.id} className="flex items-center gap-2">
-                <Checkbox
-                  checked={filters.status_ids?.includes(status.id) ?? false}
-                  onCheckedChange={(checked) =>
-                    change({
-                      ...filters,
-                      status_ids: toggle(
-                        filters.status_ids,
-                        status.id,
-                        checked,
-                      ),
-                    })
-                  }
-                />
-                {status.name}
-              </label>
-            ))}
-          </div>
-        </FieldSet>
-        <FieldSet>
-          <FieldLegend>Nhãn</FieldLegend>
-          <div className="flex flex-wrap gap-4">
-            {labels.data?.map((label) => (
-              <label key={label.id} className="flex items-center gap-2">
-                <Checkbox
-                  checked={filters.label_ids?.includes(label.id) ?? false}
-                  onCheckedChange={(checked) =>
-                    change({
-                      ...filters,
-                      label_ids: toggle(filters.label_ids, label.id, checked),
-                    })
-                  }
-                />
-                {label.name}
-              </label>
-            ))}
-          </div>
-        </FieldSet>
-        <FieldSet>
-          <FieldLegend>Người thực hiện</FieldLegend>
-          <div className="flex flex-wrap gap-4">
-            {members.data?.map((member) => (
-              <label key={member.id} className="flex items-center gap-2">
-                <Checkbox
-                  checked={filters.assignee_ids?.includes(member.id) ?? false}
-                  onCheckedChange={(checked) =>
-                    change({
-                      ...filters,
-                      assignee_ids: toggle(
-                        filters.assignee_ids,
-                        member.id,
-                        checked,
-                      ),
-                    })
-                  }
-                />
-                {member.full_name}
-              </label>
-            ))}
-            <label className="flex items-center gap-2">
-              <Checkbox
-                checked={filters.unassigned ?? false}
-                onCheckedChange={(checked) =>
-                  change({ ...filters, unassigned: checked })
-                }
-              />
-              Chưa phân công
-            </label>
-          </div>
-        </FieldSet>
-        <FieldSet>
-          <FieldLegend>Ưu tiên</FieldLegend>
-          <div className="flex flex-wrap gap-4">
-            {priorities.map((priority) => (
-              <label key={priority.value} className="flex items-center gap-2">
-                <Checkbox
-                  checked={
-                    filters.priorities?.includes(priority.value) ?? false
-                  }
-                  onCheckedChange={(checked) =>
-                    change({
-                      ...filters,
-                      priorities: checked
-                        ? [...(filters.priorities ?? []), priority.value]
-                        : (filters.priorities ?? []).filter(
-                            (item) => item !== priority.value,
-                          ),
-                    })
-                  }
-                />
-                {priority.label}
-              </label>
-            ))}
-          </div>
-        </FieldSet>
-        <Field>
-          <FieldLabel htmlFor="view-due">Hạn chót</FieldLabel>
-          <NativeSelect
-            id="view-due"
-            value={filters.due ?? ""}
-            onChange={(event) =>
-              change({
-                ...filters,
-                due: (event.target.value || null) as ViewFilters["due"],
-              })
-            }
-          >
-            <NativeSelectOption value="">Tất cả</NativeSelectOption>
-            <NativeSelectOption value="overdue">Quá hạn</NativeSelectOption>
-            <NativeSelectOption value="today">Hôm nay</NativeSelectOption>
-            <NativeSelectOption value="week">Tuần này</NativeSelectOption>
-            <NativeSelectOption value="none">Không có hạn</NativeSelectOption>
-          </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="view-due-from">Hạn từ</FieldLabel>
-          <Input
-            id="view-due-from"
-            type="datetime-local"
-            value={dateTimeInput(filters.due_from)}
-            onChange={(event) =>
-              change({
-                ...filters,
-                due_from: event.target.value
-                  ? new Date(event.target.value).toISOString()
-                  : null,
-              })
-            }
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="view-due-to">Hạn đến</FieldLabel>
-          <Input
-            id="view-due-to"
-            type="datetime-local"
-            value={dateTimeInput(filters.due_to)}
-            onChange={(event) =>
-              change({
-                ...filters,
-                due_to: event.target.value
-                  ? new Date(event.target.value).toISOString()
-                  : null,
-              })
-            }
-          />
-        </Field>
-        <label className="flex items-center gap-2">
-          <Checkbox
-            checked={filters.include_archived ?? false}
-            onCheckedChange={(checked) =>
-              change({ ...filters, include_archived: checked })
-            }
-          />
-          Gồm công việc lưu trữ
-        </label>
-      </FieldGroup>
-      {canEdit && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const nextName = selectedName.trim();
-            if (nextName && nextName !== selected.name) {
-              updateView.mutate({
-                id: selected.id,
-                changes: { name: nextName },
-              });
-            }
-          }}
-        >
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="saved-view-name">
-                Đổi tên bộ lọc đã lưu
-              </FieldLabel>
-              <Input
-                id="saved-view-name"
-                maxLength={80}
-                value={selectedName}
-                onChange={(event) => setSelectedName(event.target.value)}
-              />
-            </Field>
-            <Button
-              className="self-start"
-              type="submit"
-              variant="outline"
-              disabled={
-                busy ||
-                !selectedName.trim() ||
-                selectedName.trim() === selected.name
-              }
-            >
-              Đổi tên
-            </Button>
-          </FieldGroup>
-        </form>
-      )}
-      <div className="flex flex-wrap items-end gap-3">
-        <Field className="w-auto">
-          <FieldLabel htmlFor="view-name">Tên bộ lọc mới</FieldLabel>
-          <Input
-            id="view-name"
-            maxLength={80}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Field>
-        <label className="flex items-center gap-2">
-          <Checkbox checked={isPrivate} onCheckedChange={setPrivate} />
-          Riêng tư
-        </label>
-        <Button
-          disabled={!name.trim() || busy}
-          onClick={() =>
-            createView.mutate(
-              {
-                name: name.trim(),
-                view_type: viewType,
-                filters,
-                is_private: isPrivate,
-              },
-              { onSuccess: () => setName("") },
-            )
+      <ViewFilterForm
+        views={views.data ?? []}
+        viewId={viewId}
+        onSelectView={selectView}
+        viewType={viewType}
+        onViewTypeChange={(next) => {
+          setViewType(next);
+          setOffset(0);
+        }}
+        filters={filters}
+        onChange={change}
+        statuses={statuses.data ?? []}
+        labels={labels.data ?? []}
+        members={members.data ?? []}
+      />
+      <SavedViewActions
+        selected={selected}
+        canEdit={canEdit}
+        busy={busy}
+        selectedName={selectedName}
+        onSelectedNameChange={setSelectedName}
+        name={name}
+        onNameChange={setName}
+        isPrivate={isPrivate}
+        onPrivateChange={setPrivate}
+        onRename={() => {
+          if (!selected) return;
+          const nextName = selectedName.trim();
+          if (nextName && nextName !== selected.name) {
+            updateView.mutate({ id: selected.id, changes: { name: nextName } });
           }
-        >
-          Lưu bộ lọc mới
-        </Button>
-        {canEdit && (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              updateView.mutate({
-                id: selected.id,
-                changes: { filters, view_type: viewType },
-              })
-            }
-          >
-            Cập nhật bộ lọc và kiểu hiển thị
-          </Button>
-        )}
-        {canEdit && (
-          <Button
-            variant="destructive"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm(`Xóa bộ lọc "${selected.name}"?`))
-                deleteView.mutate(selected.id, {
-                  onSuccess: () => {
-                    setViewId("");
-                    setViewType("list");
-                    change({});
-                  },
-                });
-            }}
-          >
-            Xóa bộ lọc
-          </Button>
-        )}
-      </div>
+        }}
+        onCreate={() =>
+          createView.mutate(
+            {
+              name: name.trim(),
+              view_type: viewType,
+              filters,
+              is_private: isPrivate,
+            },
+            { onSuccess: () => setName("") },
+          )
+        }
+        onUpdate={() => {
+          if (!selected) return;
+          updateView.mutate({
+            id: selected.id,
+            changes: { filters, view_type: viewType },
+          });
+        }}
+        onDelete={() => {
+          if (!selected) return;
+          if (window.confirm(`Xóa bộ lọc "${selected.name}"?`))
+            deleteView.mutate(selected.id, {
+              onSuccess: () => {
+                setViewId("");
+                setViewType("list");
+                change({});
+              },
+            });
+        }}
+      />
       <h2 className="font-medium">Kết quả</h2>
       {tasks.isPending || (viewType === "board" && statuses.isPending) ? (
         <p>Đang tải công việc...</p>
-      ) : tasks.error ||
-        (viewType === "board" && statuses.error) ? null : viewType === "list" &&
-        tasks.data?.length === 0 ? (
+      ) : tasks.error || (viewType === "board" && statuses.error) ? null : viewType ===
+          "list" && tasks.data?.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Không có công việc phù hợp.
         </p>
