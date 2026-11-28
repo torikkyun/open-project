@@ -10,8 +10,7 @@ import {
 import type { TaskDraft } from "../components/task-list-types";
 import { dateValue } from "../utils/task-dates";
 
-export function useProjectTasks(projectId: UUID) {
-  const taskData = useProjectTaskData(projectId);
+export function useProjectTasks(projectId: UUID) {  const taskData = useProjectTaskData(projectId);
   const [newTask, setNewTask] = useState<TaskDraft | null>(null);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [quickCreateTitle, setQuickCreateTitle] = useState("");
@@ -99,3 +98,5 @@ export function useProjectTasks(projectId: UUID) {
     reorderMutation,
   };
 }
+
+export type ProjectTasksState = ReturnType<typeof useProjectTasks>;
