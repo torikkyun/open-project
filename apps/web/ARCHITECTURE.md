@@ -3,8 +3,7 @@
 Frontend là ứng dụng React dùng TanStack Start, Router và Query. Backend là FastAPI;
 `docs/api-contract.md` và `docs/openapi.yaml` là contract M1.
 
-Cấu trúc dưới đây là kết quả của `REORG_PLAN.md`; khi thêm domain mới, giữ đúng các tầng và
-ranh giới này.
+Khi thêm domain mới, giữ đúng các tầng và ranh giới dưới đây.
 
 ## Cấu trúc
 
