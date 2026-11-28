@@ -19,8 +19,9 @@ def upload_path(url: str, subdir: str) -> Path | None:
     prefix = f"/media/{subdir}/"
     if not url.startswith(prefix):
         return None
-    path = upload_directory(subdir) / url.removeprefix(prefix)
-    return path if path.parent == upload_directory(subdir) else None
+    directory = upload_directory(subdir)
+    path = directory / url.removeprefix(prefix)
+    return path if path.parent == directory else None
 
 
 def delete_upload(url: str | None, subdir: str) -> None:

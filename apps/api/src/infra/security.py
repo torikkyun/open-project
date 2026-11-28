@@ -21,6 +21,15 @@ def hash_reset_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def generate_api_token() -> str:
+    """Sinh token API dài hạn cho MCP/automation, kèm tiền tố dễ nhận biết."""
+    return f"op_{secrets.token_urlsafe(32)}"
+
+
+def hash_api_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
@@ -47,9 +56,13 @@ def verify_password(password: str, hashed_password: str) -> bool:
     return password_hash.verify(password, hashed_password)
 
 
-def create_access_token(subject: UUID) -> str:
+def _require_secret_key() -> None:
     if len(settings.auth_secret_key) < 32:
         raise RuntimeError("AUTH_SECRET_KEY must contain at least 32 characters")
+
+
+def create_access_token(subject: UUID) -> str:
+    _require_secret_key()
     expires_at = datetime.now(UTC) + timedelta(
         minutes=settings.auth_token_expire_minutes
     )
@@ -58,8 +71,7 @@ def create_access_token(subject: UUID) -> str:
 
 
 def create_refresh_token(subject: UUID) -> str:
-    if len(settings.auth_secret_key) < 32:
-        raise RuntimeError("AUTH_SECRET_KEY must contain at least 32 characters")
+    _require_secret_key()
     expires_at = datetime.now(UTC) + timedelta(
         days=settings.auth_refresh_token_expire_days
     )
@@ -67,25 +79,20 @@ def create_refresh_token(subject: UUID) -> str:
     return jwt.encode(payload, settings.auth_secret_key, algorithm="HS256")
 
 
-def decode_access_token(token: str) -> UUID:
-    if len(settings.auth_secret_key) < 32:
-        raise RuntimeError("AUTH_SECRET_KEY must contain at least 32 characters")
+def _decode_token(token: str, expected_type: str) -> UUID:
+    _require_secret_key()
     payload = jwt.decode(token, settings.auth_secret_key, algorithms=["HS256"])
-    if payload.get("type") != "access":
+    if payload.get("type") != expected_type:
         raise TypeError("Invalid token type")
     subject = payload.get("sub")
     if not isinstance(subject, str):
         raise TypeError("Invalid token subject")
     return UUID(subject)
+
+
+def decode_access_token(token: str) -> UUID:
+    return _decode_token(token, "access")
 
 
 def decode_refresh_token(token: str) -> UUID:
-    if len(settings.auth_secret_key) < 32:
-        raise RuntimeError("AUTH_SECRET_KEY must contain at least 32 characters")
-    payload = jwt.decode(token, settings.auth_secret_key, algorithms=["HS256"])
-    if payload.get("type") != "refresh":
-        raise TypeError("Invalid token type")
-    subject = payload.get("sub")
-    if not isinstance(subject, str):
-        raise TypeError("Invalid token subject")
-    return UUID(subject)
+    return _decode_token(token, "refresh")

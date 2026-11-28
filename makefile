@@ -1,4 +1,4 @@
-.PHONY: docker-dev docker-test migration-new migration-up migration-current migration-history migration-down seed check format
+.PHONY: docker-dev docker-test test-api migration-new migration-up migration-current migration-history migration-down seed check format
 
 COMPOSE_DEV := docker compose -f docker/compose.dev.yml
 COMPOSE_TEST := docker compose -f docker/compose.test.yml
@@ -8,6 +8,10 @@ docker-dev:
 	$(COMPOSE_DEV) up -d --build
 docker-test:
 	$(COMPOSE_TEST) up -d --build
+
+# Chạy test API trên PostgreSQL test (docker-test phải đang chạy).
+test-api:
+	cd apps/api && uv run pytest
 # Database migrations
 migration-new:
 	$(COMPOSE_DEV) exec api-dev $(ALEMBIC) revision --autogenerate -m "$(message)"

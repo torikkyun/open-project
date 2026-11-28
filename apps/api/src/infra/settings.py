@@ -1,4 +1,3 @@
-from functools import lru_cache
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,14 +11,13 @@ class Settings(BaseSettings):
     auth_refresh_token_expire_days: int = 30
     cookie_secure: bool = False
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
-    redis_url: str = ""
-    cache_ttl: int = 60
     password_reset_expire_minutes: int = 10
     email_verification_otp_expires_minutes: int = 10
     email_verification_resend_cooldown_seconds: int = 60
     # Số ngày bỏ qua OTP trên thiết bị đã xác thực. 0 = luôn yêu cầu OTP.
     login_otp_trust_days: int = 1
     upload_dir: str = ""
+    app_timezone: str = "Asia/Ho_Chi_Minh"
 
     # SMTP
     smtp_host: str = "smtp.gmail.com"
@@ -42,11 +40,6 @@ class Settings(BaseSettings):
         if not base.startswith(("http://", "https://")):
             base = f"https://{base}"
         return f"{base}/reset"
-
-
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
 
 
 settings = Settings()

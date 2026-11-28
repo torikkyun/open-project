@@ -1,16 +1,34 @@
 import asyncio
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+from alembic import context
 from src.infra.db.base import Base
 from src.infra.settings import settings
-from src.modules.auth.models import PasswordResetToken, RefreshSession  # noqa: F401
+from src.modules.auth.models import (  # noqa: F401
+    ApiToken,
+    PasswordResetToken,
+    RefreshSession,
+)
+from src.modules.labels.models import Label  # noqa: F401
+from src.modules.notifications.models import Notification  # noqa: F401
 from src.modules.projects.models import Project, ProjectMember  # noqa: F401
-from src.modules.tasks.models import Comment, Task  # noqa: F401
+from src.modules.statuses.models import ProjectStatus  # noqa: F401
+from src.modules.tasks.models import (  # noqa: F401
+    Checklist,
+    ChecklistItem,
+    Comment,
+    Task,
+    TaskAttachment,
+    TaskEvent,
+    TaskLabel,
+    TaskLink,
+    TaskWatcher,
+)
 from src.modules.users.models import User  # noqa: F401
+from src.modules.views.models import ProjectView  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

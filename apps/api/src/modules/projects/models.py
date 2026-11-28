@@ -27,6 +27,10 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(160))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    github_repo: Mapped[str | None] = mapped_column(
+        String(140), nullable=True, unique=True, index=True
+    )
+    github_webhook_secret: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
@@ -35,6 +39,10 @@ class Project(Base):
         default=lambda: datetime.now(UTC),
         onupdate=lambda: datetime.now(UTC),
     )
+
+    @property
+    def github_webhook_enabled(self) -> bool:
+        return bool(self.github_webhook_secret)
 
 
 class ProjectMember(Base):

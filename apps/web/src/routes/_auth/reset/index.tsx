@@ -36,7 +36,7 @@ function ResetShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-muted/20 p-5 sm:p-10">
+    <main className="flex min-h-svh items-center justify-center bg-muted/30 p-5 sm:p-10">
       <div className="w-full max-w-md">
         <Card className="border-border/70 shadow-lg shadow-foreground/5">
           <CardHeader className="gap-3 pb-5">

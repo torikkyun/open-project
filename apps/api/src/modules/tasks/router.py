@@ -18,18 +18,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.infra.db.session import get_session
 from src.infra.uploads import delete_upload, save_upload, upload_path
 from src.modules.auth.dependencies import get_current_user
-from src.modules.projects.models import Project
-from src.modules.projects.service import require_project_member, require_project_user
+from src.modules.projects.service import require_project_member
 from src.modules.tasks.models import Comment, Task, TaskAttachment
 from src.modules.tasks.schema import (
     AttachmentRead,
     CommentCreate,
     CommentRead,
+    CommentUpdate,
+    DueFilter,
+    MyTaskRead,
     TaskCreate,
+    TaskPriority,
     TaskRead,
     TaskReorder,
-    TaskStatus,
     TaskUpdate,
+)
+from src.modules.tasks.service import (
+    archive_task,
+    get_task,
+    list_my_tasks,
+    list_tasks,
+    require_task_member,
+    update_comment,
+    update_task_fields,
+)
+from src.modules.tasks.service import (
+    create_comment as create_comment_record,
+)
+from src.modules.tasks.service import (
+    create_task as create_task_record,
 )
 from src.modules.users.models import User
 
@@ -51,41 +68,60 @@ ATTACHMENT_TYPES = {
 }
 
 
-def ensure_due_within_parent(
-    parent_due_at: datetime | None, due_at: datetime | None
-) -> None:
-    """Công việc con không được có hạn chót vượt quá công việc cha."""
-    if parent_due_at is None or due_at is None:
-        return
-    if due_at > parent_due_at:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "Hạn chót của công việc con không được vượt quá công việc cha",
-        )
-
-
 @router.get("/projects/{project_id}/tasks", response_model=list[TaskRead])
-async def list_tasks(
+async def list_project_tasks(
     project_id: UUID,
-    task_status: TaskStatus | None = Query(default=None, alias="status"),
-    assignee_id: UUID | None = None,
+    q: str | None = Query(default=None, max_length=200),
+    status_id: list[UUID] | None = Query(default=None),
+    label_id: list[UUID] | None = Query(default=None),
+    priority: list[TaskPriority] | None = Query(default=None),
+    assignee_id: list[UUID] | None = Query(default=None),
+    unassigned: bool = False,
+    due: DueFilter | None = None,
+    due_from: datetime | None = None,
+    due_to: datetime | None = None,
+    include_archived: bool = False,
+    parent_task_id: UUID | None = None,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     session: AsyncSession = Depends(get_session),
     user: User = Depends(get_current_user),
 ) -> list[Task]:
     await require_project_member(session, project_id, user)
-    query = select(Task).where(Task.project_id == project_id)
-    if task_status is not None:
-        query = query.where(Task.status == task_status)
-    if assignee_id is not None:
-        query = query.where(Task.assignee_id == assignee_id)
-    result = await session.scalars(
-        query.order_by(Task.parent_task_id, Task.position, Task.created_at)
-        .offset(offset)
-        .limit(limit)
+    return await list_tasks(
+        session,
+        project_id,
+        q=q,
+        status_ids=status_id,
+        label_ids=label_id,
+        priorities=priority,
+        assignee_ids=assignee_id,
+        unassigned=unassigned,
+        due=due,
+        due_from=due_from,
+        due_to=due_to,
+        include_archived=include_archived,
+        parent_task_id=parent_task_id,
+        offset=offset,
+        limit=limit,
     )
-    return list(result)
+
+
+@router.get("/tasks/mine", response_model=list[MyTaskRead])
+async def list_my_project_tasks(
+    status_id: UUID | None = None,
+    include_archived: bool = False,
+    limit: int = Query(default=50, ge=1, le=100),
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> list[Task]:
+    return await list_my_tasks(
+        session,
+        user.id,
+        status_id=status_id,
+        include_archived=include_archived,
+        limit=limit,
+    )
 
 
 @router.post(
@@ -100,53 +136,7 @@ async def create_task(
     user: User = Depends(get_current_user),
 ) -> Task:
     await require_project_member(session, project_id, user)
-    if body.parent_task_id is not None:
-        parent_task = await session.scalar(
-            select(Task).where(
-                Task.id == body.parent_task_id,
-                Task.project_id == project_id,
-            )
-        )
-        if parent_task is None:
-            raise HTTPException(
-                status.HTTP_404_NOT_FOUND, "Không tìm thấy công việc cha"
-            )
-        if parent_task.parent_task_id is not None:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "Subtask không thể có subtask con",
-            )
-        ensure_due_within_parent(parent_task.due_at, body.due_at)
-    if body.assignee_id is not None:
-        await require_project_user(session, project_id, body.assignee_id)
-    reporter_id = body.reporter_id or user.id
-    await require_project_user(session, project_id, reporter_id)
-    project = await session.scalar(
-        select(Project).where(Project.id == project_id).with_for_update()
-    )
-    if project is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dự án không tồn tại")
-    project.next_task_number += 1
-    await session.flush()
-    task = Task(
-        project_id=project_id,
-        parent_task_id=body.parent_task_id,
-        task_number=project.next_task_number,
-        position=float(project.next_task_number),
-        created_by=user.id,
-        reporter_id=reporter_id,
-        title=body.title.strip(),
-        description=body.description,
-        status=body.status,
-        priority=body.priority,
-        start_at=body.start_at,
-        due_at=body.due_at,
-        assignee_id=body.assignee_id,
-    )
-    session.add(task)
-    await session.commit()
-    await session.refresh(task)
-    return task
+    return await create_task_record(session, project_id, user, body)
 
 
 @router.post(
@@ -167,27 +157,19 @@ async def reorder_tasks(
             select(Task).where(
                 Task.project_id == project_id,
                 Task.parent_task_id == body.parent_task_id,
+                Task.archived_at.is_(None),
             )
         )
     )
     if {task.id for task in siblings} != set(body.task_ids):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "Danh sách phải chứa toàn bộ công việc cùng cấp của dự án",
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Danh sách phải chứa toàn bộ công việc cùng cấp đang hoạt động của dự án",
         )
     siblings_by_id = {task.id: task for task in siblings}
     for position, task_id in enumerate(body.task_ids):
         siblings_by_id[task_id].position = float(position)
     await session.commit()
-
-
-async def get_task(session: AsyncSession, project_id: UUID, task_id: UUID) -> Task:
-    task = await session.scalar(
-        select(Task).where(Task.id == task_id, Task.project_id == project_id)
-    )
-    if task is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy công việc")
-    return task
 
 
 @router.get("/projects/{project_id}/tasks/{task_id}", response_model=TaskRead)
@@ -211,55 +193,7 @@ async def update_task(
 ) -> Task:
     await require_project_member(session, project_id, user)
     task = await get_task(session, project_id, task_id)
-    changes = body.model_dump(exclude_unset=True)
-    if "title" in changes:
-        if changes["title"] is None:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY, "Tiêu đề không được là null"
-            )
-        changes["title"] = changes["title"].strip()
-    if "status" in changes and changes["status"] is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "Trạng thái không được là null"
-        )
-    if "priority" in changes and changes["priority"] is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "Mức độ ưu tiên không được là null"
-        )
-    if "reporter_id" in changes and changes["reporter_id"] is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "Người báo cáo không được là null"
-        )
-    if "due_at" in changes:
-        if task.parent_task_id is not None:
-            parent_task = await session.scalar(
-                select(Task).where(Task.id == task.parent_task_id)
-            )
-            ensure_due_within_parent(
-                parent_task.due_at if parent_task else None, changes["due_at"]
-            )
-        children = await session.scalars(
-            select(Task).where(Task.parent_task_id == task.id)
-        )
-        for child in children:
-            if (
-                changes["due_at"] is not None
-                and child.due_at is not None
-                and child.due_at > changes["due_at"]
-            ):
-                raise HTTPException(
-                    status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    "Hạn chót công việc cha không được nhỏ hơn hạn chót công việc con",
-                )
-    if changes.get("assignee_id") is not None:
-        await require_project_user(session, project_id, changes["assignee_id"])
-    if changes.get("reporter_id") is not None:
-        await require_project_user(session, project_id, changes["reporter_id"])
-    for key, value in changes.items():
-        setattr(task, key, value)
-    await session.commit()
-    await session.refresh(task)
-    return task
+    return await update_task_fields(session, project_id, task, body, user.id)
 
 
 @router.delete(
@@ -288,11 +222,34 @@ async def delete_task_attachments(session: AsyncSession, task_id: UUID) -> None:
         delete_upload(path, ATTACHMENT_SUBDIR)
 
 
-async def require_task_member(
-    session: AsyncSession, project_id: UUID, task_id: UUID, user: User
+@router.post(
+    "/projects/{project_id}/tasks/{task_id}/archive",
+    response_model=TaskRead,
+)
+async def archive_project_task(
+    project_id: UUID,
+    task_id: UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> Task:
     await require_project_member(session, project_id, user)
-    return await get_task(session, project_id, task_id)
+    task = await get_task(session, project_id, task_id)
+    return await archive_task(session, project_id, task, user.id, True)
+
+
+@router.post(
+    "/projects/{project_id}/tasks/{task_id}/unarchive",
+    response_model=TaskRead,
+)
+async def unarchive_project_task(
+    project_id: UUID,
+    task_id: UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Task:
+    await require_project_member(session, project_id, user)
+    task = await get_task(session, project_id, task_id)
+    return await archive_task(session, project_id, task, user.id, False)
 
 
 @router.get(
@@ -324,12 +281,29 @@ async def create_comment(
     session: AsyncSession = Depends(get_session),
     user: User = Depends(get_current_user),
 ) -> Comment:
+    task = await require_task_member(session, project_id, task_id, user)
+    return await create_comment_record(session, project_id, task, user, body)
+
+
+@router.patch(
+    "/projects/{project_id}/tasks/{task_id}/comments/{comment_id}",
+    response_model=CommentRead,
+)
+async def update_task_comment(
+    project_id: UUID,
+    task_id: UUID,
+    comment_id: UUID,
+    body: CommentUpdate,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Comment:
     await require_task_member(session, project_id, task_id, user)
-    comment = Comment(task_id=task_id, author_id=user.id, body=body.body.strip())
-    session.add(comment)
-    await session.commit()
-    await session.refresh(comment)
-    return comment
+    comment = await session.scalar(
+        select(Comment).where(Comment.id == comment_id, Comment.task_id == task_id)
+    )
+    if comment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy bình luận")
+    return await update_comment(session, comment, user, body)
 
 
 @router.delete(

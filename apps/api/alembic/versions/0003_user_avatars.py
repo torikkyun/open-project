@@ -2,8 +2,9 @@
 
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision: str = "0003_user_avatars"
 down_revision: Union[str, None] = "0002_refresh_sessions"

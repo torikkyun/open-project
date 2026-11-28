@@ -53,3 +53,4 @@ vite.config.ts.timestamp-*
 .tanstack/
 .nitro/
 media/
+.test-media/

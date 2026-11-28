@@ -46,6 +46,6 @@ async def require_project_user(
     )
     if member_id is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Người dùng được chỉ định phải là thành viên của dự án",
         )

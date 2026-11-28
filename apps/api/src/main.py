@@ -19,19 +19,20 @@ app = FastAPI(
 )
 
 media_directory = Path(settings.upload_dir or "media")
-media_directory.mkdir(parents=True, exist_ok=True)
-app.mount("/media", StaticFiles(directory=media_directory), name="media")
+avatars_directory = media_directory / "avatars"
+avatars_directory.mkdir(parents=True, exist_ok=True)
+app.mount(
+    "/media/avatars",
+    StaticFiles(directory=avatars_directory),
+    name="media-avatars",
+)
 
 
 @app.middleware("http")
 async def verify_origin(request: Request, call_next):
     if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
         origin = request.headers.get("origin")
-        same_origin = (
-            origin == f"{request.url.scheme}://{request.url.netloc}"
-            if origin is not None
-            else False
-        )
+        same_origin = origin == f"{request.url.scheme}://{request.url.netloc}"
         if (
             origin is not None
             and origin not in settings.cors_origins

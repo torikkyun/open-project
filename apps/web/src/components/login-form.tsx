@@ -93,6 +93,7 @@ export function LoginForm({
                   <FieldLabel htmlFor="password">Mật khẩu</FieldLabel>
                   <Link
                     to="/reset"
+                    search={{ token: undefined }}
                     className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                   >
                     Quên mật khẩu?

@@ -1,7 +1,8 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.infra.db.session import get_session
@@ -17,7 +18,8 @@ from src.modules.projects.service import (
     require_project_member,
     require_project_owner,
 )
-from src.modules.tasks.models import Task
+from src.modules.statuses.service import seed_default_statuses
+from src.modules.tasks.models import Task, TaskWatcher
 from src.modules.users.models import User
 from src.modules.users.schema import UserRead
 
@@ -50,7 +52,7 @@ async def create_project(
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "Mã dự án đã được sử dụng")
     project = Project(
-        name=body.name.strip(),
+        name=body.name,
         project_key=project_key,
         description=body.description,
         owner_id=user.id,
@@ -58,7 +60,14 @@ async def create_project(
     session.add(project)
     await session.flush()
     session.add(ProjectMember(project_id=project.id, user_id=user.id))
-    await session.commit()
+    await seed_default_statuses(session, project.id)
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Mã dự án đã được sử dụng"
+        ) from error
     await session.refresh(project)
     return project
 
@@ -82,12 +91,37 @@ async def update_project(
     project = await require_project_member(session, project_id, user)
     changes = body.model_dump(exclude_unset=True)
     if "name" in changes and changes["name"] is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Name cannot be null")
-    if "name" in changes:
-        changes["name"] = changes["name"].strip()
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Tên dự án không được là null"
+        )
+    if {"github_repo", "github_webhook_secret"} & changes.keys():
+        if project.owner_id != user.id:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Chỉ chủ sở hữu dự án mới được cập nhật tích hợp",
+            )
+    if changes.get("github_repo"):
+        taken = await session.scalar(
+            select(Project.id).where(
+                Project.github_repo == changes["github_repo"],
+                Project.id != project_id,
+            )
+        )
+        if taken is not None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Repository GitHub đã được gắn cho dự án khác",
+            )
     for key, value in changes.items():
         setattr(project, key, value)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Repository GitHub đã được gắn cho dự án khác",
+        ) from error
     await session.refresh(project)
     return project
 
@@ -155,7 +189,7 @@ async def add_project_member(
     await require_project_owner(session, project_id, user)
     member = await session.scalar(select(User).where(User.id == body.user_id))
     if member is None or not member.is_active:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy người dùng")
     existing = await session.scalar(
         select(ProjectMember.id).where(
             ProjectMember.project_id == project_id,
@@ -163,7 +197,9 @@ async def add_project_member(
         )
     )
     if existing:
-        raise HTTPException(status.HTTP_409_CONFLICT, "User is already a member")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Người dùng đã là thành viên của dự án"
+        )
     session.add(ProjectMember(project_id=project_id, user_id=body.user_id))
     await session.commit()
 
@@ -179,7 +215,10 @@ async def remove_project_member(
 ) -> None:
     project = await require_project_owner(session, project_id, user)
     if project.owner_id == user_id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Cannot remove owner")
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Không thể xóa chủ sở hữu khỏi dự án",
+        )
     member = await session.scalar(
         select(ProjectMember).where(
             ProjectMember.project_id == project_id,
@@ -187,8 +226,18 @@ async def remove_project_member(
         )
     )
     if member is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Project member not found")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Không tìm thấy thành viên dự án"
+        )
     await session.delete(member)
+    await session.execute(
+        delete(TaskWatcher).where(
+            TaskWatcher.user_id == user_id,
+            TaskWatcher.task_id.in_(
+                select(Task.id).where(Task.project_id == project_id)
+            ),
+        )
+    )
     await session.execute(
         update(Task)
         .where(Task.project_id == project_id, Task.assignee_id == user_id)

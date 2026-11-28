@@ -8,13 +8,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from src.infra.security import hash_password
 from src.infra.settings import settings
 from src.modules.users.models import User
-from src.modules.users.router import default_avatar_url
 from src.modules.users.schema import UserCreate
+from src.modules.users.service import default_avatar_url
 
 logger = logging.getLogger("seed")
 
 ADMIN_EMAIL = os.getenv("SEED_ADMIN_EMAIL", "admin@gmail.com")
-ADMIN_PASSWORD = os.getenv("SEED_ADMIN_PASSWORD", "String@123")
 
 
 async def create_admin(email: str, full_name: str, password: str) -> None:
@@ -52,10 +51,10 @@ async def create_admin(email: str, full_name: str, password: str) -> None:
 
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    email = ADMIN_EMAIL
-    full_name = "admin"
-    password = ADMIN_PASSWORD
-    await create_admin(email, full_name, password)
+    password = os.getenv("SEED_ADMIN_PASSWORD")
+    if not password:
+        raise RuntimeError("Cần đặt SEED_ADMIN_PASSWORD để tạo tài khoản admin")
+    await create_admin(ADMIN_EMAIL, "admin", password)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,15 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Cookie,
+    Depends,
+    HTTPException,
+    Response,
+    status,
+)
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +45,17 @@ logger = logging.getLogger(__name__)
 
 ACCESS_COOKIE = "open-project-access"
 REFRESH_COOKIE = "open-project-refresh"
+
+# Băm một mật khẩu giả để thời gian trả lời khi email không tồn tại giống email
+# có thật, tránh dò tài khoản qua độ trễ đăng nhập.
+DUMMY_PASSWORD_HASH = hash_password("mat-khau-gia-de-can-bang-thoi-gian")
+
+
+async def _send_reset_email(email: str, full_name: str, token: str) -> None:
+    try:
+        await send_password_reset(email, full_name, token)
+    except (MailNotConfigured, OSError) as error:
+        logger.warning("Không gửi được email đặt lại mật khẩu: %s", error)
 
 
 def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
@@ -74,11 +93,9 @@ async def login(
     user = await session.scalar(
         select(User).where(func.lower(User.email) == str(body.email).lower())
     )
-    if (
-        user is None
-        or not user.is_active
-        or not verify_password(body.password, user.password_hash)
-    ):
+    stored_hash = user.password_hash if user is not None else DUMMY_PASSWORD_HASH
+    password_valid = verify_password(body.password, stored_hash)
+    if user is None or not user.is_active or not password_valid:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             "Email hoặc mật khẩu không hợp lệ",
@@ -103,7 +120,9 @@ async def refresh(
     refresh_cookie: str | None = Cookie(None, alias=REFRESH_COOKIE),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    unauthorized = HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token không hợp lệ")
+    unauthorized = HTTPException(
+        status.HTTP_401_UNAUTHORIZED, "Refresh token không hợp lệ"
+    )
     if refresh_cookie is None:
         raise unauthorized
     try:
@@ -168,6 +187,7 @@ async def logout(
 @router.post("/password-reset", status_code=status.HTTP_204_NO_CONTENT)
 async def request_password_reset(
     body: PasswordResetRequest,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),
 ) -> None:
     # ponytail: chưa giới hạn số lần yêu cầu theo email/IP; thêm rate limit khi
@@ -179,10 +199,7 @@ async def request_password_reset(
         return
     token = await create_reset_token(session, user)
     await session.commit()
-    try:
-        await send_password_reset(user.email, user.full_name, token)
-    except (MailNotConfigured, OSError) as error:
-        logger.warning("Không gửi được email đặt lại mật khẩu: %s", error)
+    background_tasks.add_task(_send_reset_email, user.email, user.full_name, token)
 
 
 @router.post("/password-reset/confirm", status_code=status.HTTP_204_NO_CONTENT)

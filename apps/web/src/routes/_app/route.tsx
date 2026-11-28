@@ -4,12 +4,13 @@ import {
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, assetUrl, type Project, type User } from "@/api";
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -47,6 +49,7 @@ import {
 } from "@/components/ui/sidebar";
 import {
   Bell,
+  CheckSquare,
   ChevronsUpDown,
   FolderKanban,
   LogOut,
@@ -67,11 +70,13 @@ function AccountMenu({
   user,
   logout,
   onAccountClick,
+  onInboxClick,
   onAvatarUpload,
 }: {
   user: User;
   logout: () => void;
   onAccountClick: () => void;
+  onInboxClick: () => void;
   onAvatarUpload: (file: File) => void;
   avatarUploading: boolean;
 }) {
@@ -95,7 +100,7 @@ function AccountMenu({
         <DropdownMenuTrigger
           render={
             <SidebarMenuButton
-              size="lg"
+              size="default"
               tooltip="Tài khoản"
               className="group-data-[collapsible=icon]:justify-center data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             />
@@ -111,7 +116,9 @@ function AccountMenu({
           </Avatar>
           <span className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
             <span className="truncate font-medium">{user.full_name}</span>
-            <span className="truncate text-xs">{user.email}</span>
+            <span className="truncate text-xs text-muted-foreground">
+              {user.email}
+            </span>
           </span>
           <ChevronsUpDown className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
         </DropdownMenuTrigger>
@@ -139,26 +146,21 @@ function AccountMenu({
             </DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          {/* <DropdownMenuItem
-            onClick={() => avatarInputRef.current?.click()}
-            disabled={avatarUploading}
-          >
-            <Settings />
-            Đổi ảnh đại diện
-          </DropdownMenuItem> */}
-          <DropdownMenuItem onClick={onAccountClick}>
-            <UserRound />
-            Cài đặt
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Bell />
-            Thông báo
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={logout}>
-            <LogOut />
-            Đăng xuất
-          </DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={onAccountClick}>
+              <UserRound />
+              Cài đặt
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onInboxClick}>
+              <Bell />
+              Thông báo
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={logout}>
+              <LogOut />
+              Đăng xuất
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
     </>
@@ -176,6 +178,12 @@ function ProtectedApp() {
     queryKey: ["projects"],
     queryFn: api.listProjects,
     enabled: !!user,
+  });
+  const unreadQuery = useQuery({
+    queryKey: ["notification-count", user?.id],
+    queryFn: api.unreadNotificationCount,
+    enabled: !!user,
+    refetchInterval: 30_000,
   });
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const avatarMutation = useMutation({
@@ -214,11 +222,14 @@ function ProtectedApp() {
   const projects = projectsQuery.data ?? [];
 
   return (
-    <SidebarProvider>
-      <Sidebar variant="floating" collapsible="icon">
-        <SidebarHeader className="h-[51px] shrink-0 border-b p-0">
-          <div className="flex h-full items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
+    <SidebarProvider
+      style={{ "--sidebar-width": "15rem" } as CSSProperties}
+      className="h-svh overflow-hidden"
+    >
+      <Sidebar collapsible="icon">
+        <SidebarHeader className="h-12 shrink-0 justify-center px-2">
+          <div className="flex h-full items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
               OP
             </div>
             <span className="truncate font-semibold group-data-[collapsible=icon]:hidden">
@@ -226,8 +237,8 @@ function ProtectedApp() {
             </span>
           </div>
         </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
+        <SidebarContent className="gap-1 py-1">
+          <SidebarGroup className="py-1">
             <SidebarGroupLabel>Không gian làm việc</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -241,11 +252,37 @@ function ProtectedApp() {
                     Tổng quan
                   </SidebarMenuButton>
                 </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/my-tasks"}
+                    tooltip="Việc của tôi"
+                    onClick={() => void navigate({ to: "/my-tasks" })}
+                  >
+                    <CheckSquare />
+                    Việc của tôi
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/inbox"}
+                    tooltip="Hộp thư"
+                    onClick={() => void navigate({ to: "/inbox" })}
+                  >
+                    <Bell />
+                    Hộp thư
+                    {unreadQuery.data && unreadQuery.data.count > 0 && (
+                      <Badge variant="secondary" className="ml-auto">{unreadQuery.data.count}</Badge>
+                    )}
+                    {unreadQuery.error && (
+                      <span className="sr-only">Không thể tải số thông báo chưa đọc.</span>
+                    )}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
           {user.role === "admin" && (
-            <SidebarGroup>
+            <SidebarGroup className="py-1">
               <SidebarGroupLabel>Quản trị</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
@@ -263,7 +300,7 @@ function ProtectedApp() {
               </SidebarGroupContent>
             </SidebarGroup>
           )}
-          <SidebarGroup>
+          <SidebarGroup className="min-h-0 flex-1 py-1">
             <SidebarGroupLabel>Dự án</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -276,37 +313,50 @@ function ProtectedApp() {
                     Tạo dự án
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-                {projects.map((project) => (
-                  <SidebarMenuItem key={project.id}>
-                    <SidebarMenuButton
-                      tooltip={project.name}
-                      isActive={pathname === `/projects/${project.id}`}
-                      onClick={() =>
-                        void navigate({
-                          to: "/projects/$projectId",
-                          params: { projectId: project.id },
-                        })
-                      }
-                    >
-                      <FolderKanban />
-                      <span className="truncate">{project.name}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {projects.map((project) => {
+                  const active = pathname === `/projects/${project.id}`;
+                  return (
+                    <SidebarMenuItem key={project.id}>
+                      <SidebarMenuButton
+                        tooltip={project.name}
+                        isActive={active}
+                        onClick={() =>
+                          void navigate({
+                            to: "/projects/$projectId",
+                            params: { projectId: project.id },
+                          })
+                        }
+                        className="h-7 gap-2 pr-1.5"
+                      >
+                        <FolderKanban className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{project.name}</span>
+                        <Badge
+                          variant={active ? "default" : "outline"}
+                          className="ml-auto shrink-0 font-mono group-data-[collapsible=icon]:hidden"
+                        >
+                          {project.project_key}
+                        </Badge>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
                 {projectsQuery.isPending && (
-                  <p className="px-2 text-xs text-muted-foreground">
+                  <p className="px-2 py-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
                     Đang tải dự án...
                   </p>
                 )}
                 {projectsQuery.error && (
-                  <p role="alert" className="px-2 text-xs text-destructive">
+                  <p
+                    role="alert"
+                    className="px-2 py-1 text-xs text-destructive group-data-[collapsible=icon]:hidden"
+                  >
                     Không thể tải danh sách dự án.
                   </p>
                 )}
                 {!projectsQuery.isPending &&
                   !projectsQuery.error &&
                   !projects.length && (
-                    <p className="px-2 text-xs text-muted-foreground">
+                    <p className="px-2 py-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
                       Chưa có dự án.
                     </p>
                   )}
@@ -314,39 +364,19 @@ function ProtectedApp() {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter className="border-t group-data-[collapsible=icon]:items-center">
+        <SidebarFooter className="border-t p-2 group-data-[collapsible=icon]:items-center">
           <AccountMenu
             user={user}
             logout={logout}
             onAccountClick={() => void navigate({ to: "/settings" })}
+            onInboxClick={() => void navigate({ to: "/inbox" })}
             onAvatarUpload={(file) => avatarMutation.mutate(file)}
             avatarUploading={avatarMutation.isPending}
           />
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-[60px] shrink-0 items-center gap-3 border-b bg-background px-4">
-          <SidebarTrigger />
-          <div className="flex-1">
-            <p className="text-sm font-semibold">Open Project</p>
-            <p className="hidden text-xs text-muted-foreground sm:block">
-              Không gian làm việc của đội ngũ
-            </p>
-          </div>
-          {/* <div className="hidden text-right sm:block">
-            <p className="text-sm font-medium">{user.full_name}</p>
-            <p className="text-xs text-muted-foreground">{user.email}</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={logout}>
-            <LogOut />
-            <span className="hidden sm:inline">Đăng xuất</span>
-          </Button> */}
-        </header>
-        {projectsQuery.error && (
-          <p role="alert" className="mx-4 mt-4 text-sm text-destructive">
-            Không thể tải danh sách dự án. Hãy thử tải lại trang.
-          </p>
-        )}
+      <SidebarInset className="h-svh overflow-hidden">
+        <SidebarTrigger className="fixed top-3 left-3 z-40 rounded-full border bg-background shadow-md md:hidden" />
         <Outlet />
       </SidebarInset>
       <Dialog
@@ -358,7 +388,6 @@ function ProtectedApp() {
       >
         <DialogContent>
           <form
-            className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
               const form = event.currentTarget;
@@ -375,6 +404,7 @@ function ProtectedApp() {
                 },
               );
             }}
+            className="flex flex-col gap-4"
           >
             <DialogHeader>
               <DialogTitle>Tạo dự án</DialogTitle>
@@ -382,35 +412,58 @@ function ProtectedApp() {
                 Nhập tên, mã và mô tả cho dự án mới.
               </DialogDescription>
             </DialogHeader>
-            <Input
-              name="name"
-              placeholder="Tên dự án"
-              required
-              maxLength={160}
-              aria-label="Tên dự án"
-            />
-            <Input
-              name="project_key"
-              placeholder="Mã dự án (ví dụ: SAM)"
-              required
-              minLength={2}
-              maxLength={10}
-              pattern="[A-Za-z][A-Za-z0-9]*"
-              aria-label="Mã dự án"
-            />
-            <Input
-              name="description"
-              placeholder="Mô tả (không bắt buộc)"
-              aria-label="Mô tả dự án"
-            />
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="create-project-name">Tên dự án</FieldLabel>
+                <Input
+                  id="create-project-name"
+                  name="name"
+                  placeholder="Tên dự án"
+                  required
+                  maxLength={160}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-project-key">Mã dự án</FieldLabel>
+                <Input
+                  id="create-project-key"
+                  name="project_key"
+                  placeholder="Ví dụ: SAM"
+                  required
+                  minLength={2}
+                  maxLength={10}
+                  pattern="[A-Za-z][A-Za-z0-9]*"
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-project-description">
+                  Mô tả
+                </FieldLabel>
+                <Input
+                  id="create-project-description"
+                  name="description"
+                  placeholder="Không bắt buộc"
+                />
+              </Field>
+            </FieldGroup>
             {createProjectMutation.error && (
               <p role="alert" className="text-sm text-destructive">
                 {createProjectMutation.error.message}
               </p>
             )}
             <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={createProjectMutation.isPending}
+                onClick={() => setCreateProjectOpen(false)}
+              >
+                Hủy
+              </Button>
               <Button type="submit" disabled={createProjectMutation.isPending}>
-                Tạo dự án
+                {createProjectMutation.isPending
+                  ? "Đang tạo..."
+                  : "Tạo dự án"}
               </Button>
             </DialogFooter>
           </form>

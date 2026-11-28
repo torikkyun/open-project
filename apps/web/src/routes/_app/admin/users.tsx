@@ -19,6 +19,8 @@ import {
 import { api, type User, type UserCreate, type UserUpdate } from "@/api"
 import { useAuth } from "@/components/auth-provider"
 import { UserAvatar } from "@/components/user-avatar"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -184,7 +186,7 @@ function AccountManagementPage() {
   const invite = createUserMutation.data
 
   return (
-    <main className="flex h-[calc(100svh-3.75rem)] min-h-0 flex-col gap-2 overflow-hidden bg-muted/30 sm:p-2 sm:pb-0 md:h-[calc(100svh-4.25rem)]">
+    <main className="flex h-svh min-h-0 flex-col gap-2 overflow-hidden bg-muted/20 p-4 pt-14 sm:p-6 md:pt-6">
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold">Quản lý tài khoản</h1>
@@ -237,14 +239,14 @@ function AccountManagementPage() {
         </div>
 
         {mutationError && !accountDialog && !deleteTarget && (
-          <p role="alert" className="text-sm text-destructive">
-            {mutationError.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{mutationError.message}</AlertDescription>
+          </Alert>
         )}
         {usersQuery.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {usersQuery.error.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{usersQuery.error.message}</AlertDescription>
+          </Alert>
         )}
 
         <Table
@@ -305,10 +307,17 @@ function AccountManagementPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    {account.role === "admin" ? "Quản trị viên" : "Nhân viên"}
+                    <Badge variant="outline">
+                      {account.role === "admin" ? "Quản trị viên" : "Nhân viên"}
+                    </Badge>
                   </TableCell>
                   <TableCell>
-                    {account.is_active ? "Đang hoạt động" : "Đã khóa"}
+                    <Badge
+                      variant={account.is_active ? "secondary" : "outline"}
+                      className="text-muted-foreground"
+                    >
+                      {account.is_active ? "Đang hoạt động" : "Đã khóa"}
+                    </Badge>
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">

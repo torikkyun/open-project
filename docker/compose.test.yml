@@ -8,14 +8,16 @@ services:
     environment:
       POSTGRES_USER: ${DATABASE_USER:-postgres}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-thisisapassword}
-      POSTGRES_DB: ${DATABASE_DB:-open_project}
+      POSTGRES_DB: ${TEST_DATABASE_DB:-open_project_test}
+    ports:
+      - "${TEST_DB_PORT:-4225}:5432"
     volumes:
       - db-test-data:/var/lib/postgresql
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${DATABASE_USER:-postgres} -d ${DATABASE_DB:-open_project}",
+          "pg_isready -U ${DATABASE_USER:-postgres} -d ${TEST_DATABASE_DB:-open_project_test}",
         ]
       interval: 10s
       timeout: 5s
