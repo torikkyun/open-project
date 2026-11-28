@@ -622,3 +622,44 @@ Nguyên nhân `test:ui`: shell đặt `NODE_ENV=production`, React production kh
 Testing Library lỗi. Đã xử lý ở Phase 0 bằng `test.env = { NODE_ENV: "development" }` trong
 `vitest.config.ts`; sau đó 11/11 test pass với cả `NODE_ENV=production` bên ngoài.
 
+---
+
+## 15. Kết quả thực thi (28/11/2026)
+
+Đã hoàn thành Phase 0–5. Không push, chỉ commit trong `apps/web`.
+
+| Chỉ số | Trước | Sau |
+| --- | --- | --- |
+| File nguồn TS/TSX (không tính `components/ui`, `routeTree.gen.ts`) | 60 | 153 |
+| Tổng dòng | 10.887 | 12.783 |
+| File > 300 dòng | 12 | **0** |
+| File > 200 dòng | 17 | 19 (page/hook lớn nhất 298) |
+| Literal `queryKey` ngoài `services/` | 60 | **0** |
+| `useQuery`/`useMutation` ngoài `services/` | 63 | **0** |
+| Import barrel `@/api` | 41 | **0** |
+| Route > 30 dòng | 7 | 1 (`__root.tsx`, giữ provider/document) |
+| `index.tsx` ngoài route | 6 | **0** |
+| `node --test` | 9 test | 12 test |
+| `pnpm test:ui` | fail 10/11 (môi trường) | 11/11 |
+
+Cấu trúc cuối:
+
+- `api/`: `client.ts`, `paths.ts`, 17 file `endpoints/*`, 5 file `types/*`; không barrel.
+- `services/`: 11 service + `query-keys.ts` + `invalidation.ts`.
+- `features/`: 11 domain; `tasks` có `components/{list,board,timeline,detail,comments,collaboration,attachments,meta,archive}`, hook state riêng cho list/timeline và helper `utils/*`.
+- `components/`: `ui/` (shadcn), `common/`, `layout/`.
+- `context/`, `constants/`, `hooks/`, `lib/`, `utils/`: phần dùng chung.
+- Route: chỉ còn nối params → feature page; riêng `__root.tsx` giữ provider/document.
+
+Sai lệch so với kế hoạch (có chủ đích):
+
+- Không tạo `api/endpoints/integrations.ts` vì contract M1 không có hàm riêng; GitHub dùng
+  `updateProject`.
+- Tên file giữ kebab-case (repo đang dùng), không đổi sang PascalCase như itsaplan.
+- `__root.tsx` dài hơn 30 dòng: provider + document; đã tách `QueryProvider` sang
+  `lib/query-client.tsx`.
+- Chưa xoá 3 component shadcn chưa dùng (`drawer`, `pagination`, `toast`) — việc tuỳ chọn, CLI
+  thêm lại được.
+- i18n, toast lỗi toàn cục, tab dự án theo URL, phân trang: hoãn như mục 11.
+
+

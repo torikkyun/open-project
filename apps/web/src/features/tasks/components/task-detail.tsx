@@ -26,8 +26,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useProjectStatuses } from "@/services/statuses.service";
 import { useArchiveTask } from "@/services/tasks.service";
-import { priorities } from "../constants/task";
-import { projectKeyPrefix } from "../utils/task";
+import { priorities } from "@/constants/task-priorities";
+import { projectKeyPrefix } from "@/utils/project-key";
 import { dateInputValue, dateText, dateValue } from "../utils/task-dates";
 import { TaskAttachments } from "./task-attachments";
 import { TaskCollaboration } from "./task-collaboration";

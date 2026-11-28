@@ -19,12 +19,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, 
 
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
-
-
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("vi-VN");
-}
+import { formatDate } from "@/utils/dates";
 
 export function ApiTokensCard() {
   const [dialogOpen, setDialogOpen] = useState(false);

@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { InputGroupAddon } from "@/components/ui/input-group";
 import { UserAvatar } from "@/components/common/user-avatar";
-import { priorities } from "../constants/task";
+import { priorities } from "@/constants/task-priorities";
 import { dateInputValue, dateValue } from "../utils/task-dates";
 
 const priorityMeta: Record<

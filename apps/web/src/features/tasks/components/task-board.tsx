@@ -1,7 +1,8 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
 import type { Task } from "@/api/types/tasks";
 import type { UUID } from "@/api/types/common";
+import { useDeferredSearch } from "@/hooks/use-deferred-search";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,10 +22,7 @@ import { useProjectTasks } from "../hooks/use-project-tasks";
 import { QueryMessage } from "@/components/common/query-message";
 import { TaskDetailSheet } from "./detail/task-detail-sheet";
 import { TaskStatusMenu } from "./task-meta";
-
-function dueText(value: string) {
-  return new Date(value).toLocaleDateString("vi-VN");
-}
+import { formatDate } from "@/utils/dates";
 
 export function ProjectTaskBoard({
   projectId,
@@ -37,7 +35,7 @@ export function ProjectTaskBoard({
   const [search, setSearch] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [detailTaskId, setDetailTaskId] = useState<UUID | null>(null);
-  const normalizedSearch = useDeferredValue(search).trim().toLocaleLowerCase();
+  const normalizedSearch = useDeferredSearch(search);
   const { tasks, statuses, members, membersById, updateTask } = taskData;
 
   const visibleTasks = useMemo(
@@ -194,7 +192,7 @@ export function ProjectTaskBoard({
                             </span>
                             {task.due_at && (
                               <span className="shrink-0 tabular-nums">
-                                {dueText(task.due_at)}
+                                {formatDate(task.due_at)}
                               </span>
                             )}
                           </div>

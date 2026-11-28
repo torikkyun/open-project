@@ -3,22 +3,28 @@
 Frontend là ứng dụng React dùng TanStack Start, Router và Query. Backend là FastAPI;
 `docs/api-contract.md` và `docs/openapi.yaml` là contract M1.
 
-> Cấu trúc dưới đây là đích đang được chuyển dần theo `REORG_PLAN.md`.
+Cấu trúc dưới đây là kết quả của `REORG_PLAN.md`; khi thêm domain mới, giữ đúng các tầng và
+ranh giới này.
 
 ## Cấu trúc
 
-- `src/routes/`: route TanStack, mỏng (≤ 30 dòng): nhận params và mount feature page.
-- `src/features/<domain>/`: một domain nghiệp vụ, gồm `<domain>-page.tsx` (màn hình), `components/`,
-  `hooks/` (chỉ UI state), `utils/` (helper riêng của domain).
-- `src/services/`: server state với TanStack Query — hook đọc/ghi, helper invalidate và
-  `query-keys.ts` là nơi duy nhất khai báo query key.
-- `src/api/`: ranh giới HTTP. `client.ts` là transport; `endpoints/<domain>.ts` là hàm gọi API;
-  `types/<domain>.ts` là DTO. Không có barrel `index.ts`.
-- `src/context/`: React context dùng toàn app (hiện có `auth-provider`).
+- `src/routes/`: route TanStack. Route thường ≤ 30 dòng: nhận params rồi mount feature page.
+  `__root.tsx` là ngoại lệ vì giữ provider gốc và document (`QueryProvider`, `AuthProvider`).
+- `src/features/<domain>/`: một domain nghiệp vụ: `<domain>-page.tsx` (màn hình), `components/`,
+  `hooks/` (UI state: lọc, chọn dòng, collapse, draft), `utils/` (helper riêng của domain).
+  Các feature hiện có: `account`, `admin`, `auth`, `dashboard`, `members`, `my-tasks`,
+  `notifications`, `project-settings`, `project-views`, `projects`, `tasks`.
+- `src/services/`: server state với TanStack Query — hook đọc/ghi, helper invalidate
+  (`invalidation.ts`) và `query-keys.ts` là nơi duy nhất khai báo query key (`qk`).
+- `src/api/`: ranh giới HTTP. `client.ts` là transport; `paths.ts` là helper đường dẫn;
+  `endpoints/<domain>.ts` là hàm gọi API; `types/<domain>.ts` là DTO. Không có barrel `index.ts`.
+- `src/context/`: React context dùng toàn app (`auth-provider`).
 - `src/components/ui/`: component shadcn, không sửa tay. `components/common/` là phần dùng chung
-  theo mục đích; `components/layout/` là khung ứng dụng.
+  theo mục đích; `components/layout/` là khung ứng dụng (shell, sidebar, account menu, dialog).
 - `src/hooks/`, `src/lib/`, `src/utils/`: hook và helper dùng chung. `lib/` bọc package ngoài
-  (`cn`, theme, query client); `utils/` là helper tự viết (ngày tháng, project key).
+  (`theme`, `query-client`); `utils/` là helper tự viết (`dates`, `project-key`);
+  `hooks/` là hook không phụ thuộc domain (`use-mobile`, `use-deferred-search`).
+- `src/constants/`: hằng số dùng chung (`task-priorities`).
 - `src/assets/styles/globals.css`: Tailwind và design token.
 
 ## Ranh giới
@@ -26,20 +32,23 @@ Frontend là ứng dụng React dùng TanStack Start, Router và Query. Backend 
 - Route không chứa nghiệp vụ; feature không import feature khác. Một ngoại lệ một chiều:
   `features/projects` (project shell) được import `tasks`, `project-views`, `project-settings`,
   `members`; không feature nào import ngược lại `projects`.
-- Shared layer (`components`, `hooks`, `lib`, `utils`, `services`, `context`, `api`) không import
-  `features/*`.
+- Shared layer (`components`, `hooks`, `lib`, `utils`, `services`, `context`, `api`, `constants`)
+  không import `features/*`.
 - Luồng dữ liệu: component → service hook → `api/endpoints` → `api/client`. Component không gọi
-  `useQuery`/`useMutation` trực tiếp và không tự viết query key.
+  `useQuery`/`useMutation` trực tiếp và không tự viết query key. Lời gọi API không qua React Query
+  (form đăng nhập/đặt lại mật khẩu) gọi thẳng endpoint.
 - Chỉ đưa một phần lên shared layer khi có ít nhất hai nơi cần. Không tạo thư mục rỗng.
 
 ## Quy ước file
 
-- Một component một file. Component ≤ 150 dòng (trần 200), page composition ≤ 250, hook ≤ 150,
-  service ≤ 200.
+- Một component một file. Component ≤ 150 dòng (trần 200), page composition ≤ 250, hook ≤ 250,
+  service ≤ 300.
 - Tên file kebab-case; hook `use-*.ts`; service `*.service.ts`; helper thuần đặt tên theo nghiệp vụ
-  (`task-filter.ts`, `view-layout.ts`). Không dùng `index.tsx` cho component.
+  (`task-dates.ts`, `timeline-scale.ts`, `view-layout.ts`). Không dùng `index.tsx` cho component.
 - Import trong cùng feature dùng đường dẫn tương đối; ra ngoài feature dùng alias `@/`.
-- Mỗi domain API một file endpoint, có test riêng khi logic đáng test.
+- Mỗi domain API một file endpoint, có test riêng cho logic đáng test.
+- Danh sách/board/timeline giữ state riêng trong `hooks/` của feature và dùng chung service hook
+  của `tasks`; không sao chép logic lọc/query key sang từng view.
 
 ## Dữ liệu và xác thực
 
@@ -58,8 +67,8 @@ có bảo vệ. Không chia sẻ cache người dùng giữa request.
 
 ## Test
 
-- Logic thuần: `node --test`, file `*.test.mjs` cạnh file nguồn.
-- Component/hành vi: vitest, file `*.test.tsx` cạnh component.
+- Logic thuần: `node --test`, file `*.test.mjs` cạnh file nguồn (search bằng `pnpm test:unit`).
+- Component/hành vi: vitest, file `*.test.tsx` cạnh component (`pnpm test:ui`).
 - `vitest.config.ts` ép `NODE_ENV=development`: bản React production không có `act`, Testing
   Library sẽ lỗi nếu shell đặt `NODE_ENV=production`.
 

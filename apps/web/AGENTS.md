@@ -25,15 +25,15 @@
 # Quy ước
 
 - Đọc `ARCHITECTURE.md` và `DESIGN.md` trước khi thay đổi kiến trúc hoặc giao diện.
-- Giữ route mỏng (≤ 30 dòng): nhận params rồi mount feature page. Nghiệp vụ nằm trong
-  `src/features/<domain>/`.
+- Giữ route mỏng (≤ 30 dòng): nhận params rồi mount feature page. `__root.tsx` giữ provider gốc
+  và document nên dài hơn. Nghiệp vụ nằm trong `src/features/<domain>/`.
 - Feature không import feature khác. Ngoại lệ một chiều: `features/projects` được import
   `tasks`, `project-views`, `project-settings`, `members`. Shared layer không import `features/*`.
 - Server state đi qua `src/services/*.service.ts` với React Query. Component không gọi
   `useQuery`/`useMutation` trực tiếp, không tự viết query key; khai báo key trong
   `src/services/query-keys.ts`.
-- Một component một file; component ≤ 150 dòng (trần 200), page composition ≤ 250, hook ≤ 150,
-  service ≤ 200. Tên file kebab-case.
+- Một component một file; component ≤ 150 dòng (trần 200), page composition ≤ 250, hook ≤ 250,
+  service ≤ 300. Tên file kebab-case.
 - Import trong cùng feature dùng đường dẫn tương đối; ra ngoài feature dùng alias `@/`.
 - Không thêm barrel `index.ts` dưới `src/api`; import theo domain
   (`@/api/endpoints/tasks`).

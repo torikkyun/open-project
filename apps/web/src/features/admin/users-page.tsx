@@ -1,11 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import {
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useState,
-  type FormEvent,
-} from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, RotateCw } from "lucide-react";
 
 import type { User, UserCreate, UserUpdate } from "@/api/types/users";
@@ -20,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-provider";
+import { useDeferredSearch } from "@/hooks/use-deferred-search";
 import {
   useCreateUser,
   useDeleteUser,
@@ -55,7 +50,7 @@ export function UsersPage() {
   }, [navigate, user]);
 
   const accounts = usersQuery.data ?? [];
-  const normalizedSearch = useDeferredValue(search).trim().toLocaleLowerCase();
+  const normalizedSearch = useDeferredSearch(search);
   const filteredAccounts = useMemo(
     () =>
       accounts.filter(

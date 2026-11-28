@@ -8,7 +8,7 @@ import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, 
 
 import { InputGroupAddon } from "@/components/ui/input-group";
 import { UserAvatar } from "@/components/common/user-avatar";
-import { priorities, priorityValues } from "../../constants/task";
+import { priorities, priorityValues } from "@/constants/task-priorities";
 import { TaskKeyButton } from "../task-key-button";
 import { TaskTitleInput } from "../task-title-input";
 import type { TaskListContext } from "../task-list-types";

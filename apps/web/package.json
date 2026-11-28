@@ -8,7 +8,7 @@
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
     "test:ui": "vitest run",
-    "test:unit": "node --test src/api/endpoints/api-http.test.mjs src/features/projects/utils/focus-summary.test.mjs src/features/tasks/components/task-detail.test.mjs"
+    "test:unit": "node --test src/api/endpoints/api-http.test.mjs src/features/projects/utils/focus-summary.test.mjs src/features/tasks/components/task-detail.test.mjs src/features/tasks/components/timeline/timeline-scale.test.mjs"
   },
   "keywords": [],
   "author": "",

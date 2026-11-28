@@ -19,15 +19,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { ViewTypeControl, type ViewType } from "./view-type-control";
-
-const priorities: { value: NonNullable<ViewFilters["priorities"]>[number]; label: string }[] =
-  [
-    { value: "none", label: "Không" },
-    { value: "low", label: "Thấp" },
-    { value: "medium", label: "Trung bình" },
-    { value: "high", label: "Cao" },
-    { value: "highest", label: "Khẩn cấp" },
-  ];
+import { priorities } from "@/constants/task-priorities";
 
 function dateTimeInput(value: string | null | undefined) {
   if (!value) return "";

@@ -1,8 +1,16 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 
 import type { UUID } from "@/api/types/common";
 import type { Task } from "@/api/types/tasks";
-import { groupTasks, projectKeyPrefix } from "../utils/task";
+import { groupTasks } from "../utils/task";
+import { projectKeyPrefix } from "@/utils/project-key";
+import { useDeferredSearch } from "@/hooks/use-deferred-search";
 import { moveTask } from "../utils/task-list";
 import { useProjectTasks } from "./use-project-tasks";
 import type { TaskListContext } from "../components/task-list-types";
@@ -36,7 +44,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     parentTaskIds.length > 0 &&
     parentTaskIds.every((taskId) => collapsedTasks[taskId]);
 
-  const normalizedSearch = useDeferredValue(search).trim().toLocaleLowerCase();
+  const normalizedSearch = useDeferredSearch(search);
   const visibleTasks = useMemo(() => {
     const matches = (task: Task) =>
       (!normalizedSearch ||
