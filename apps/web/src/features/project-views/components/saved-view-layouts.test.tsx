@@ -5,7 +5,7 @@ import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import type { Task } from "@/api";
 import { SavedCalendar, SavedViewLayout } from "./saved-view-layouts";
-import { localDate } from "./view-layout-utils";
+import { localDate } from "../utils/view-layout";
 import { ViewTypeControl, type ViewType } from "./view-type-control";
 
 vi.mock("@tanstack/react-router", () => ({

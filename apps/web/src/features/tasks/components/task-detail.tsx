@@ -10,8 +10,8 @@ import {
   type UUID,
   type User,
 } from "@/api";
-import { useAuth } from "@/components/auth-provider";
-import { UserAvatar } from "@/components/user-avatar";
+import { useAuth } from "@/context/auth-provider";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,12 +44,12 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { priorities, statusQueryKey } from "../../constants/task";
-import { projectKeyPrefix } from "../../utils/task";
-import { dateInputValue, dateValue } from "../project-task-list/utils";
-import { TaskAttachments } from "./attachments";
-import { activityEntries, eventLabels } from "./activity";
-import { TaskCollaboration } from "./collaboration";
+import { priorities, statusQueryKey } from "../constants/task";
+import { projectKeyPrefix } from "../utils/task";
+import { dateInputValue, dateValue } from "../utils/task-list";
+import { TaskAttachments } from "./task-attachments";
+import { activityEntries, eventLabels } from "../utils/activity";
+import { TaskCollaboration } from "./task-collaboration";
 
 export function TaskKeyButton({
   label,

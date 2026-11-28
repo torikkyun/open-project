@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TaskPage } from "@/features/projects/task-page";
+import { TaskPage } from "@/features/tasks/task-page";
 
 export const Route = createFileRoute(
   "/_app/projects/$projectId_/tasks/$taskId",

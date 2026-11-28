@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ProjectStatus, ProjectView, Task } from "@/api";
-import { ProjectViews } from "./project-views";
+import { ProjectViews } from "./project-views-page";
 
 const mocks = vi.hoisted(() => ({
   listViews: vi.fn(),
@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   deleteView: vi.fn(),
 }));
 vi.mock("@/api", () => ({ api: mocks }));
-vi.mock("@/components/auth-provider", () => ({
+vi.mock("@/context/auth-provider", () => ({
   useAuth: () => ({ user: { id: "user" } }),
 }));
 vi.mock("@tanstack/react-router", () => ({

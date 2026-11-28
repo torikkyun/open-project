@@ -13,10 +13,10 @@ before(async () => {
     appType: "custom",
   });
   ({ activityEntries } = await server.ssrLoadModule(
-    "/src/features/projects/components/task-detail/activity.ts",
+    "/src/features/tasks/utils/activity.ts",
   ));
   ({ positionForMove } = await server.ssrLoadModule(
-    "/src/features/projects/components/task-detail/checklist-order.ts",
+    "/src/features/tasks/utils/checklist-order.ts",
   ));
 });
 

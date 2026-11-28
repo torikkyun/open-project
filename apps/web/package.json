@@ -8,7 +8,7 @@
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
     "test:ui": "vitest run",
-    "test:unit": "node --test src/api/index.test.mjs src/features/projects/utils/focus-summary.test.mjs src/features/projects/components/task-detail/task-detail.test.mjs"
+    "test:unit": "node --test src/api/index.test.mjs src/features/projects/utils/focus-summary.test.mjs src/features/tasks/components/task-detail.test.mjs"
   },
   "keywords": [],
   "author": "",

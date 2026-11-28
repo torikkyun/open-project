@@ -45,17 +45,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { UserAvatar } from "@/components/user-avatar";
-import { priorities, priorityValues } from "../../constants/task";
-import { ProjectTaskTable } from "../project-task-table";
-import { TaskDetailSheet, TaskKeyButton } from "../task-detail";
-import { useProjectTasks } from "../project-task-list/hooks";
-import { TaskListFilters } from "../project-task-list/task-list-filters";
-import { TaskTitleInput } from "../project-task-list/task-title-input";
-import type { TaskListContext } from "../project-task-list/types";
-import { dateValue, moveTask } from "../project-task-list/utils";
-import { QueryMessage } from "../query-message";
-import { groupTasks, projectKeyPrefix } from "../../utils/task";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { priorities, priorityValues } from "../constants/task";
+import { ProjectTaskTable } from "./task-table";
+import { TaskDetailSheet, TaskKeyButton } from "./task-detail";
+import { useProjectTasks } from "../hooks/use-project-tasks";
+import { TaskListFilters } from "./task-list-filters";
+import { TaskTitleInput } from "./task-title-input";
+import type { TaskListContext } from "./task-list-types";
+import { dateValue, moveTask } from "../utils/task-list";
+import { QueryMessage } from "@/components/common/query-message";
+import { groupTasks, projectKeyPrefix } from "../utils/task";
 
 type TimelineScale = "weeks" | "months" | "quarters";
 

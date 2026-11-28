@@ -17,7 +17,7 @@ import {
   type User,
 } from "@/api";
 import { apiUrl } from "@/api/client";
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/context/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

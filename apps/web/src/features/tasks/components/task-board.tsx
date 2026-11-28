@@ -15,11 +15,11 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { UserAvatar } from "@/components/user-avatar";
-import { useProjectTasks } from "../project-task-list/hooks";
-import { QueryMessage } from "../query-message";
-import { TaskDetailSheet } from "../task-detail";
-import { TaskStatusMenu } from "../task-meta";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { useProjectTasks } from "../hooks/use-project-tasks";
+import { QueryMessage } from "@/components/common/query-message";
+import { TaskDetailSheet } from "./task-detail";
+import { TaskStatusMenu } from "./task-meta";
 
 function dueText(value: string) {
   return new Date(value).toLocaleDateString("vi-VN");

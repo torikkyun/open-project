@@ -21,7 +21,7 @@ import {
   localDate,
   shiftMonth,
   timelineRange,
-} from "./view-layout-utils";
+} from "../utils/view-layout";
 import type { ViewType } from "./view-type-control";
 
 type Props = {

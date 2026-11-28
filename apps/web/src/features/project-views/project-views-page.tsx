@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type TaskPriority, type UUID, type ViewFilters } from "@/api";
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/context/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,8 +18,8 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { SavedViewLayout } from "./saved-view-layouts";
-import { ViewTypeControl, type ViewType } from "./view-type-control";
+import { SavedViewLayout } from "./components/saved-view-layouts";
+import { ViewTypeControl, type ViewType } from "./components/view-type-control";
 
 const priorities: { value: TaskPriority; label: string }[] = [
   { value: "none", label: "Không" },

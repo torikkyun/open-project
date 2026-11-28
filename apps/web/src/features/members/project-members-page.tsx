@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
 import { api, type Project, type UUID } from "@/api";
-import { useAuth } from "@/components/auth-provider";
-import { UserAvatar } from "@/components/user-avatar";
+import { useAuth } from "@/context/auth-provider";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   Combobox,
@@ -14,7 +14,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox";
-import { memberQueryKey } from "../../constants/task";
+import { memberQueryKey } from "@/features/tasks/constants/task";
 
 const candidateQueryKey = (projectId: UUID) => [
   "project-member-candidates",

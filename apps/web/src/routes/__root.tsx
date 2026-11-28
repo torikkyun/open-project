@@ -8,7 +8,7 @@ import {
   Scripts,
 } from '@tanstack/react-router'
 import { useEffect, useState } from "react"
-import { AuthProvider } from "@/components/auth-provider"
+import { AuthProvider } from "@/context/auth-provider"
 import { applyTheme, onThemeChange, readTheme } from "@/lib/theme"
 
 export const Route = createRootRoute({

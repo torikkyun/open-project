@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { api, type Task, type TaskCreate, type TaskUpdate, type UUID } from "@/api";
-import { taskQueryKey } from "../../constants/task";
-import { useProjectTaskData } from "../../hooks/use-project-task-data";
-import type { TaskDraft } from "./types";
-import { dateValue } from "./utils";
+import { taskQueryKey } from "../constants/task";
+import { useProjectTaskData } from "./use-project-task-data";
+import type { TaskDraft } from "../components/task-list-types";
+import { dateValue } from "../utils/task-list";
 
 export function useProjectTasks(projectId: UUID) {
   const queryClient = useQueryClient();

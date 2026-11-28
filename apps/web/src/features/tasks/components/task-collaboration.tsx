@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type LinkKind, type Task, type UUID } from "@/api";
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/context/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,7 +11,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { positionForMove } from "./checklist-order";
+import { positionForMove } from "../utils/checklist-order";
 
 export function TaskCollaboration({
   projectId,

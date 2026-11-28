@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 import { api } from "@/api";
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/context/auth-provider";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -26,15 +26,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GithubIntegrationDialog } from "@/features/projects/components/github-integration-dialog";
-import { ProjectMembers } from "@/features/projects/components/project-members";
-import { ProjectTaskBoard } from "@/features/projects/components/project-task-board";
-import { ProjectTaskList } from "@/features/projects/components/project-task-list";
-import { ProjectTimeline } from "@/features/projects/components/project-timeline";
+import { GithubIntegrationDialog } from "@/features/project-settings/components/github-integration-dialog";
+import { ProjectMembers } from "@/features/members/project-members-page";
+import { ProjectTaskBoard } from "@/features/tasks/components/task-board";
+import { ProjectTaskList } from "@/features/tasks/components/task-list";
+import { ProjectTimeline } from "@/features/tasks/components/task-timeline";
 import { ProjectFocus } from "@/features/projects/components/project-focus";
-import { ProjectArchive } from "@/features/projects/components/project-archive";
-import { ProjectSettings } from "@/features/projects/components/project-settings";
-import { ProjectViews } from "@/features/projects/components/project-views";
+import { ProjectArchive } from "@/features/tasks/components/project-archive";
+import { ProjectSettings } from "@/features/project-settings/project-settings-page";
+import { ProjectViews } from "@/features/project-views/project-views-page";
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
   component: ProjectPage,

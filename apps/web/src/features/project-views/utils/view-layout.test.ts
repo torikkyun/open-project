@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { localDate, shiftMonth, timelineRange } from "./view-layout-utils";
+import { localDate, shiftMonth, timelineRange } from "./view-layout";
 
 test("timeline clips a task to the selected month and includes one-sided dates", () => {
   const date = (year: number, month: number, day: number) =>

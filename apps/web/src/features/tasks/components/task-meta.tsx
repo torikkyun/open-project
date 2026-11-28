@@ -28,9 +28,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InputGroupAddon } from "@/components/ui/input-group";
-import { UserAvatar } from "@/components/user-avatar";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { priorities } from "../constants/task";
-import { dateInputValue, dateValue } from "./project-task-list/utils";
+import { dateInputValue, dateValue } from "../utils/task-list";
 
 const priorityMeta: Record<
   TaskPriority,

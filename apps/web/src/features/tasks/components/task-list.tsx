@@ -21,21 +21,21 @@ import type { Task, UUID } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { groupTasks, projectKeyPrefix } from "../../utils/task";
-import { ProjectTaskTable } from "../project-task-table";
-import { QueryMessage } from "../query-message";
-import { TaskDetailSheet, TaskKeyButton } from "../task-detail";
+import { groupTasks, projectKeyPrefix } from "../utils/task";
+import { ProjectTaskTable } from "./task-table";
+import { QueryMessage } from "@/components/common/query-message";
+import { TaskDetailSheet, TaskKeyButton } from "./task-detail";
 import {
   TaskAssigneeCell,
   TaskDueDateCell,
   TaskPriorityMenu,
   TaskStatusMenu,
-} from "../task-meta";
-import { useProjectTasks } from "./hooks";
+} from "./task-meta";
+import { useProjectTasks } from "../hooks/use-project-tasks";
 import { TaskListFilters } from "./task-list-filters";
 import { TaskTitleInput } from "./task-title-input";
-import type { TaskListContext } from "./types";
-import { moveTask } from "./utils";
+import type { TaskListContext } from "./task-list-types";
+import { moveTask } from "../utils/task-list";
 
 const taskFeatures = tableFeatures({ rowSelectionFeature });
 const columnHelper = createColumnHelper<typeof taskFeatures, Task>();

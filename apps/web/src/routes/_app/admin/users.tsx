@@ -17,8 +17,8 @@ import {
 } from "lucide-react"
 
 import { api, type User, type UserCreate, type UserUpdate } from "@/api"
-import { useAuth } from "@/components/auth-provider"
-import { UserAvatar } from "@/components/user-avatar"
+import { useAuth } from "@/context/auth-provider"
+import { UserAvatar } from "@/components/common/user-avatar"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

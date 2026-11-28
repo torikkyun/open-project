@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { api, type TaskUpdate, type UUID, type User } from "@/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { TaskDetailSheet } from "@/features/projects/components/task-detail";
+import { TaskDetailSheet } from "@/features/tasks/components/task-detail";
 
 export function TaskPage({
   projectId,
