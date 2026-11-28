@@ -1,13 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import type { TaskUpdate } from "@/api/types/tasks";
 import type { UUID } from "@/api/types/common";
 import type { User } from "@/api/types/users";
-import { getTask, updateTask } from "@/api/endpoints/tasks";
-import { listMembers } from "@/api/endpoints/members";
-import { listProjects } from "@/api/endpoints/projects";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TaskDetailSheet } from "@/features/tasks/components/task-detail";
+import { useProjectMembers } from "@/services/members.service";
+import { useProjects } from "@/services/projects.service";
+import { useTask, useUpdateTask } from "@/services/tasks.service";
 
 export function TaskPage({
   projectId,
@@ -17,39 +15,11 @@ export function TaskPage({
   taskId: UUID;
 }) {
   const navigate = useNavigate();
-  const client = useQueryClient();
-  const task = useQuery({
-    queryKey: ["task", projectId, taskId],
-    queryFn: () => getTask(projectId, taskId),
-  });
-  const members = useQuery({
-    queryKey: ["project-members", projectId],
-    queryFn: () => listMembers(projectId),
-  });
-  const projects = useQuery({
-    queryKey: ["projects"],
-    queryFn: listProjects,
-  });
-  const parent = useQuery({
-    queryKey: ["task", projectId, task.data?.parent_task_id],
-    queryFn: () => getTask(projectId, task.data!.parent_task_id!),
-    enabled: !!task.data?.parent_task_id,
-  });
-  const mutation = useMutation({
-    mutationFn: (changes: TaskUpdate) =>
-      updateTask(projectId, taskId, changes),
-    onSuccess: (updated) => {
-      client.setQueryData(["task", projectId, taskId], updated);
-      void client.invalidateQueries({ queryKey: ["project-tasks", projectId] });
-      void client.invalidateQueries({
-        queryKey: ["project-filtered-tasks", projectId],
-      });
-      void client.invalidateQueries({
-        queryKey: ["task-collaboration", projectId, taskId],
-      });
-      void client.invalidateQueries({ queryKey: ["my-tasks"] });
-    },
-  });
+  const task = useTask(projectId, taskId);
+  const members = useProjectMembers(projectId);
+  const projects = useProjects();
+  const parent = useTask(projectId, task.data?.parent_task_id ?? null);
+  const mutation = useUpdateTask(projectId);
   const error = task.error ?? members.error ?? projects.error ?? parent.error;
   const project = projects.data?.find((item) => item.id === projectId);
   const membersById = new Map<UUID, User>(
@@ -77,7 +47,9 @@ export function TaskPage({
       parentTask={parent.data ?? null}
       members={members.data ?? []}
       membersById={membersById}
-      updateTask={(_id, changes) => mutation.mutate(changes)}
+      updateTask={(_id, changes) =>
+        mutation.mutate({ taskId: _id, changes })
+      }
       onClose={() =>
         void navigate({ to: "/projects/$projectId", params: { projectId } })
       }

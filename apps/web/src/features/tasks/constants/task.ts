@@ -1,4 +1,4 @@
-import type { TaskPriority, UUID } from "@/api/types/common";
+import type { TaskPriority } from "@/api/types/common";
 
 export const priorities: { value: TaskPriority; label: string }[] = [
   { value: "none", label: "Không" },
@@ -9,13 +9,3 @@ export const priorities: { value: TaskPriority; label: string }[] = [
 ];
 
 export const priorityValues = priorities.map((item) => item.value);
-
-export const taskQueryKey = (projectId: UUID) => ["project-tasks", projectId];
-export const memberQueryKey = (projectId: UUID) => [
-  "project-members",
-  projectId,
-];
-export const statusQueryKey = (projectId: UUID) => [
-  "project-statuses",
-  projectId,
-];

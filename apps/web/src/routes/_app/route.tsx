@@ -5,15 +5,13 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { Project } from "@/api/types/projects";
 import type { User } from "@/api/types/users";
 import { assetUrl } from "@/api/client";
-import { createProject, listProjects } from "@/api/endpoints/projects";
-import { unreadNotificationCount } from "@/api/endpoints/notifications";
-import { updateAvatar } from "@/api/endpoints/users";
 import { useAuth } from "@/context/auth-provider";
+import { useCreateProject, useProjects } from "@/services/projects.service";
+import { useUnreadNotificationCount } from "@/services/notifications.service";
+import { useUpdateAvatar } from "@/services/account.service";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -178,39 +176,11 @@ function ProtectedApp() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const queryClient = useQueryClient();
-  const projectsQuery = useQuery({
-    queryKey: ["projects"],
-    queryFn: listProjects,
-    enabled: !!user,
-  });
-  const unreadQuery = useQuery({
-    queryKey: ["notification-count", user?.id],
-    queryFn: unreadNotificationCount,
-    enabled: !!user,
-    refetchInterval: 30_000,
-  });
+  const projectsQuery = useProjects(!!user);
+  const unreadQuery = useUnreadNotificationCount(user?.id);
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
-  const avatarMutation = useMutation({
-    mutationFn: updateAvatar,
-    onSuccess: (nextUser) => {
-      queryClient.setQueryData(["auth", "currentUser"], nextUser);
-    },
-  });
-  const createProjectMutation = useMutation({
-    mutationFn: createProject,
-    onSuccess: (project) => {
-      queryClient.setQueryData<Project[]>(["projects"], (projects) => [
-        project,
-        ...(projects ?? []),
-      ]);
-      setCreateProjectOpen(false);
-      void navigate({
-        to: "/projects/$projectId",
-        params: { projectId: project.id },
-      });
-    },
-  });
+  const avatarMutation = useUpdateAvatar();
+  const createProjectMutation = useCreateProject();
 
   useEffect(() => {
     if (!loading && !user) void navigate({ to: "/login", replace: true });
@@ -405,7 +375,14 @@ function ProtectedApp() {
                     String(data.get("description") ?? "").trim() || null,
                 },
                 {
-                  onSuccess: () => form.reset(),
+                  onSuccess: (project) => {
+                    form.reset();
+                    setCreateProjectOpen(false);
+                    void navigate({
+                      to: "/projects/$projectId",
+                      params: { projectId: project.id },
+                    });
+                  },
                 },
               );
             }}

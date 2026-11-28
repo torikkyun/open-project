@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Info, RefreshCw } from "lucide-react";
 
 import type { Project, ProjectUpdate } from "@/api/types/projects";
-import { updateProject } from "@/api/endpoints/projects";
 import { apiUrl } from "@/api/client";
+import { useUpdateProject } from "@/services/projects.service";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,21 +47,10 @@ export function GithubIntegrationDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const queryClient = useQueryClient();
   const [repo, setRepo] = useState(project.github_repo ?? "");
   const [secret, setSecret] = useState("");
   const [copied, setCopied] = useState(false);
-  const mutation = useMutation({
-    mutationFn: (body: ProjectUpdate) => updateProject(project.id, body),
-    onSuccess: (updatedProject) => {
-      queryClient.setQueryData<Project[]>(["projects"], (projects) =>
-        projects?.map((item) =>
-          item.id === updatedProject.id ? updatedProject : item,
-        ),
-      );
-      onOpenChange(false);
-    },
-  });
+  const mutation = useUpdateProject();
 
   useEffect(() => {
     if (!open) return;
@@ -79,7 +67,10 @@ export function GithubIntegrationDialog({
     };
     const nextSecret = secret.trim();
     if (nextSecret) body.github_webhook_secret = nextSecret;
-    mutation.mutate(body);
+    mutation.mutate(
+      { projectId: project.id, changes: body },
+      { onSuccess: () => onOpenChange(false) },
+    );
   }
 
   function copyWebhookUrl() {

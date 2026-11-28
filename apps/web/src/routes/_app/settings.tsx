@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -10,10 +9,14 @@ import {
   Trash2,
 } from "lucide-react";
 
-import type { ApiToken, User } from "@/api/types/users";
+import type { User } from "@/api/types/users";
 import { assetUrl } from "@/api/client";
-import { updateProfile } from "@/api/endpoints/users";
-import { createApiToken, deleteApiToken, listApiTokens } from "@/api/endpoints/api-tokens";
+import {
+  useApiTokens,
+  useCreateApiToken,
+  useDeleteApiToken,
+  useUpdateProfile,
+} from "@/services/account.service";
 import { apiUrl } from "@/api/client";
 import { useAuth } from "@/context/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -85,7 +88,6 @@ const allowedAvatarTypes = [
   "image/gif",
 ];
 const maxAvatarSize = 5 * 1024 * 1024;
-const apiTokenQueryKey = ["api-tokens"];
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString("vi-VN");
@@ -96,21 +98,12 @@ export const Route = createFileRoute("/_app/settings")({
 });
 
 function ProfileCard({ user }: { user: User }) {
-  const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState(user.full_name);
   const [avatar, setAvatar] = useState<File>();
   const [avatarPreview, setAvatarPreview] = useState<string>();
   const [fileError, setFileError] = useState<string>();
-  const mutation = useMutation({
-    mutationFn: () => updateProfile(fullName.trim(), avatar),
-    onSuccess: (nextUser) => {
-      queryClient.setQueryData<User>(["auth", "currentUser"], nextUser);
-      setAvatar(undefined);
-      setFileError(undefined);
-      if (fileRef.current) fileRef.current.value = "";
-    },
-  });
+  const mutation = useUpdateProfile();
 
   useEffect(() => {
     if (!avatar) {
@@ -124,7 +117,16 @@ function ProfileCard({ user }: { user: User }) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate();
+    mutation.mutate(
+      { fullName: fullName.trim(), file: avatar },
+      {
+        onSuccess: () => {
+          setAvatar(undefined);
+          setFileError(undefined);
+          if (fileRef.current) fileRef.current.value = "";
+        },
+      },
+    );
   }
 
   function selectAvatar(file: File | undefined) {
@@ -260,30 +262,11 @@ function ProfileCard({ user }: { user: User }) {
 }
 
 function ApiTokensCard() {
-  const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [copied, setCopied] = useState<"token" | "mcp" | null>(null);
-  const tokensQuery = useQuery({
-    queryKey: apiTokenQueryKey,
-    queryFn: listApiTokens,
-  });
-  const createMutation = useMutation({
-    mutationFn: createApiToken,
-    onSuccess: (result) => {
-      queryClient.setQueryData<ApiToken[]>(apiTokenQueryKey, (tokens) => [
-        ...(tokens ?? []),
-        result.item,
-      ]);
-    },
-  });
-  const deleteMutation = useMutation({
-    mutationFn: deleteApiToken,
-    onSuccess: (_result, tokenId) => {
-      queryClient.setQueryData<ApiToken[]>(apiTokenQueryKey, (tokens) =>
-        tokens?.filter((token) => token.id !== tokenId),
-      );
-    },
-  });
+  const tokensQuery = useApiTokens();
+  const createMutation = useCreateApiToken();
+  const deleteMutation = useDeleteApiToken();
 
   const tokens = tokensQuery.data ?? [];
   const created = createMutation.data;
@@ -475,7 +458,7 @@ function ApiTokensCard() {
                 const data = new FormData(event.currentTarget);
                 const name = String(data.get("name") ?? "").trim();
                 if (!name) return;
-                createMutation.mutate({ name });
+                createMutation.mutate(name);
               }}
             >
               <DialogHeader>

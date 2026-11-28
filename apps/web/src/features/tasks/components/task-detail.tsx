@@ -1,13 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { Comment, Task, TaskUpdate } from "@/api/types/tasks";
 import type { TaskPriority, UUID } from "@/api/types/common";
 import type { User } from "@/api/types/users";
-import { listStatuses } from "@/api/endpoints/statuses";
-import { archiveTask } from "@/api/endpoints/tasks";
-import { createComment, deleteComment, listComments, updateComment } from "@/api/endpoints/comments";
-import { listFeed } from "@/api/endpoints/feed";
+import {
+  useCreateComment,
+  useDeleteComment,
+  useTaskComments,
+  useTaskFeed,
+  useUpdateComment,
+} from "@/services/collaboration.service";
+import { useProjectStatuses } from "@/services/statuses.service";
+import { useArchiveTask } from "@/services/tasks.service";
 import { useAuth } from "@/context/auth-provider";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -42,7 +46,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { priorities, statusQueryKey } from "../constants/task";
+import { priorities } from "../constants/task";
 import { projectKeyPrefix } from "../utils/task";
 import { dateInputValue, dateValue } from "../utils/task-list";
 import { TaskAttachments } from "./task-attachments";
@@ -146,35 +150,13 @@ function TaskDetail({
   updateTask: (taskId: UUID, changes: TaskUpdate) => void;
   error?: Error | null;
 }) {
-  const statusesQuery = useQuery({
-    queryKey: statusQueryKey(projectId),
-    queryFn: () => listStatuses(projectId),
-  });
+  const statusesQuery = useProjectStatuses(projectId);
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? "");
   const prefix = projectKeyPrefix(projectKey).toUpperCase();
   const key = `${prefix}-${task.task_number}`;
   const creator = membersById.get(task.created_by);
-  const queryClient = useQueryClient();
-  const archiveMutation = useMutation({
-    mutationFn: () => archiveTask(projectId, task.id, !task.archived_at),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["task", projectId, task.id], updated);
-      void queryClient.invalidateQueries({
-        queryKey: ["project-tasks", projectId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["project-archived-tasks", projectId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["project-filtered-tasks", projectId],
-      });
-      void queryClient.invalidateQueries({ queryKey: ["my-tasks"] });
-      void queryClient.invalidateQueries({
-        queryKey: ["task-collaboration", projectId, task.id],
-      });
-    },
-  });
+  const archiveMutation = useArchiveTask(projectId);
 
   return (
     <>
@@ -340,7 +322,12 @@ function TaskDetail({
             variant="outline"
             className="self-start"
             disabled={archiveMutation.isPending}
-            onClick={() => archiveMutation.mutate()}
+            onClick={() =>
+              archiveMutation.mutate({
+                taskId: task.id,
+                archived: !task.archived_at,
+              })
+            }
           >
             {task.archived_at ? "Khôi phục công việc" : "Lưu trữ công việc"}
           </Button>
@@ -394,68 +381,15 @@ function TaskComments({
   membersById: Map<UUID, User>;
 }) {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [body, setBody] = useState("");
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [editing, setEditing] = useState<UUID | null>(null);
   const [editBody, setEditBody] = useState("");
-  const queryKey = ["task-comments", projectId, taskId];
-  const commentsQuery = useQuery({
-    queryKey,
-    queryFn: () => listComments(projectId, taskId),
-  });
-  const feedQuery = useQuery({
-    queryKey: ["task-collaboration", projectId, taskId, "feed"],
-    queryFn: () => listFeed(projectId, taskId),
-  });
-  const createMutation = useMutation({
-    mutationFn: (text: string) =>
-      createComment(projectId, taskId, {
-        body: text,
-        reply_to_id: replyTo?.id ?? null,
-      }),
-    onSuccess: (comment) => {
-      queryClient.setQueryData<Comment[]>(queryKey, (comments) => [
-        ...(comments ?? []),
-        comment,
-      ]);
-      setBody("");
-      setReplyTo(null);
-      void queryClient.invalidateQueries({
-        queryKey: ["task-collaboration", projectId, taskId],
-      });
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      void queryClient.invalidateQueries({ queryKey: ["notification-count"] });
-    },
-  });
-  const editMutation = useMutation({
-    mutationFn: ({ id, text }: { id: UUID; text: string }) =>
-      updateComment(projectId, taskId, id, text),
-    onSuccess: () => {
-      setEditing(null);
-      void queryClient.invalidateQueries({ queryKey });
-      void queryClient.invalidateQueries({
-        queryKey: ["task-collaboration", projectId, taskId],
-      });
-    },
-  });
-  const deleteMutation = useMutation({
-    mutationFn: (commentId: UUID) =>
-      deleteComment(projectId, taskId, commentId),
-    onSuccess: (_result, commentId) => {
-      queryClient.setQueryData<Comment[]>(queryKey, (comments) =>
-        comments?.filter(
-          (comment) =>
-            comment.id !== commentId && comment.reply_to_id !== commentId,
-        ),
-      );
-      setReplyTo((current) => (current?.id === commentId ? null : current));
-      void queryClient.invalidateQueries({ queryKey });
-      void queryClient.invalidateQueries({
-        queryKey: ["task-collaboration", projectId, taskId],
-      });
-    },
-  });
+  const commentsQuery = useTaskComments(projectId, taskId);
+  const feedQuery = useTaskFeed(projectId, taskId);
+  const createMutation = useCreateComment(projectId, taskId);
+  const editMutation = useUpdateComment(projectId, taskId);
+  const deleteMutation = useDeleteComment(projectId, taskId);
 
   const comments = commentsQuery.data ?? [];
   const error =
@@ -469,7 +403,15 @@ function TaskComments({
   function submit() {
     const text = body.trim();
     if (!text || createMutation.isPending) return;
-    createMutation.mutate(text);
+    createMutation.mutate(
+      { body: text, replyToId: replyTo?.id ?? null },
+      {
+        onSuccess: () => {
+          setBody("");
+          setReplyTo(null);
+        },
+      },
+    );
   }
 
   return (
@@ -538,7 +480,12 @@ function TaskComments({
                               "Xóa bình luận này, các câu trả lời và tệp đính kèm liên quan?",
                             )
                           )
-                            deleteMutation.mutate(comment.id);
+                            deleteMutation.mutate(comment.id, {
+                              onSuccess: () =>
+                                setReplyTo((current) =>
+                                  current?.id === comment.id ? null : current,
+                                ),
+                            });
                         }}
                       >
                         <Trash2 />
@@ -571,10 +518,10 @@ function TaskComments({
                         <Button
                           disabled={!editBody.trim() || editMutation.isPending}
                           onClick={() =>
-                            editMutation.mutate({
-                              id: comment.id,
-                              text: editBody.trim(),
-                            })
+                            editMutation.mutate(
+                              { commentId: comment.id, body: editBody.trim() },
+                              { onSuccess: () => setEditing(null) },
+                            )
                           }
                         >
                           Lưu

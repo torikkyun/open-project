@@ -1,16 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Paperclip, Trash2 } from "lucide-react";
 import type { UUID } from "@/api/types/common";
-import { attachmentDownloadUrl, createAttachment, deleteAttachment, listAttachments } from "@/api/endpoints/attachments";
+import { attachmentDownloadUrl } from "@/api/endpoints/attachments";
+import {
+  useDeleteAttachment,
+  useTaskAttachments,
+  useUploadAttachment,
+} from "@/services/collaboration.service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-
-const attachmentQueryKey = (projectId: UUID, taskId: UUID) => [
-  "task-attachments",
-  projectId,
-  taskId,
-];
 
 const sizeText = (bytes: number) =>
   bytes >= 1024 * 1024
@@ -26,23 +24,10 @@ export function TaskAttachments({
   taskId: UUID;
   commentId?: UUID;
 }) {
-  const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
-  const queryKey = attachmentQueryKey(projectId, taskId);
-  const attachmentsQuery = useQuery({
-    queryKey,
-    queryFn: () => listAttachments(projectId, taskId),
-  });
-  const uploadMutation = useMutation({
-    mutationFn: (file: File) =>
-      createAttachment(projectId, taskId, file, commentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
-  });
-  const deleteMutation = useMutation({
-    mutationFn: (attachmentId: UUID) =>
-      deleteAttachment(projectId, taskId, attachmentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
-  });
+  const attachmentsQuery = useTaskAttachments(projectId, taskId);
+  const uploadMutation = useUploadAttachment(projectId, taskId, commentId);
+  const deleteMutation = useDeleteAttachment(projectId, taskId);
 
   const attachments = (attachmentsQuery.data ?? []).filter(
     (item) => item.comment_id === (commentId ?? null),

@@ -1,12 +1,23 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LinkKind, Task } from "@/api/types/tasks";
 import type { UUID } from "@/api/types/common";
-import { listLabels } from "@/api/endpoints/labels";
-import { createChecklist, createChecklistItem, deleteChecklist, deleteChecklistItem, listChecklists, updateChecklist, updateChecklistItem } from "@/api/endpoints/checklists";
-import { createLink, deleteLink, listLinks } from "@/api/endpoints/task-links";
-import { listWatchers, updateWatcher } from "@/api/endpoints/watchers";
-import { listAllTasks, updateTask } from "@/api/endpoints/tasks";
+import { useProjectLabels } from "@/services/labels.service";
+import {
+  useChecklists,
+  useCollaborationTasks,
+  useCreateChecklist,
+  useCreateChecklistItem,
+  useCreateTaskLink,
+  useDeleteChecklist,
+  useDeleteChecklistItem,
+  useDeleteTaskLink,
+  useTaskLabelsMutation,
+  useTaskLinks,
+  useTaskWatchers,
+  useUpdateChecklist,
+  useUpdateChecklistItem,
+  useUpdateTaskWatcher,
+} from "@/services/collaboration.service";
 import { useAuth } from "@/context/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,7 +38,6 @@ export function TaskCollaboration({
   task: Task;
 }) {
   const { user } = useAuth();
-  const client = useQueryClient();
   const [checklistTitle, setChecklistTitle] = useState("");
   const [itemText, setItemText] = useState<Record<string, string>>({});
   const [target, setTarget] = useState("");
@@ -38,66 +48,41 @@ export function TaskCollaboration({
     text: string;
   } | null>(null);
   const [orderError, setOrderError] = useState<string | null>(null);
-  const prefix = ["task-collaboration", projectId, task.id];
-  const labels = useQuery({
-    queryKey: ["project-labels", projectId],
-    queryFn: () => listLabels(projectId),
-  });
-  const checklists = useQuery({
-    queryKey: [...prefix, "checklists"],
-    queryFn: () => listChecklists(projectId, task.id),
-  });
-  const links = useQuery({
-    queryKey: [...prefix, "links"],
-    queryFn: () => listLinks(projectId, task.id),
-  });
-  const watchers = useQuery({
-    queryKey: [...prefix, "watchers"],
-    queryFn: () => listWatchers(projectId, task.id),
-  });
-  const tasks = useQuery({
-    queryKey: ["project-tasks", projectId],
-    queryFn: () => listAllTasks(projectId),
-  });
-  const mutation = useMutation({
-    mutationFn: (action: () => Promise<unknown>) => action(),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: prefix }),
-        client.invalidateQueries({ queryKey: ["project-tasks", projectId] }),
-      ]),
-  });
-  const labelMutation = useMutation({
-    mutationFn: (label_ids: UUID[]) =>
-      updateTask(projectId, task.id, { label_ids }),
-    onSuccess: async (updated) => {
-      client.setQueryData<Task[]>(["project-tasks", projectId], (tasks) =>
-        tasks?.map((item) =>
-          item.id === task.id ? { ...item, labels: updated.labels } : item,
-        ),
-      );
-      client.setQueryData<Task>(["task", projectId, task.id], (item) =>
-        item ? { ...item, labels: updated.labels } : item,
-      );
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["project-tasks", projectId] }),
-        client.invalidateQueries({ queryKey: ["task", projectId, task.id] }),
-        client.invalidateQueries({
-          queryKey: ["project-filtered-tasks", projectId],
-        }),
-        client.invalidateQueries({ queryKey: ["my-tasks"] }),
-        client.invalidateQueries({ queryKey: prefix }),
-      ]);
-    },
-  });
+  const labels = useProjectLabels(projectId);
+  const checklists = useChecklists(projectId, task.id);
+  const links = useTaskLinks(projectId, task.id);
+  const watchers = useTaskWatchers(projectId, task.id);
+  const tasks = useCollaborationTasks(projectId);
+  const createChecklist = useCreateChecklist(projectId, task.id);
+  const updateChecklist = useUpdateChecklist(projectId, task.id);
+  const deleteChecklist = useDeleteChecklist(projectId, task.id);
+  const createChecklistItem = useCreateChecklistItem(projectId, task.id);
+  const updateChecklistItem = useUpdateChecklistItem(projectId, task.id);
+  const deleteChecklistItem = useDeleteChecklistItem(projectId, task.id);
+  const createLink = useCreateTaskLink(projectId, task.id);
+  const deleteLink = useDeleteTaskLink(projectId, task.id);
+  const updateWatcher = useUpdateTaskWatcher(projectId, task.id);
+  const labelMutation = useTaskLabelsMutation(projectId, task.id);
+  const writes = [
+    createChecklist,
+    updateChecklist,
+    deleteChecklist,
+    createChecklistItem,
+    updateChecklistItem,
+    deleteChecklistItem,
+    createLink,
+    deleteLink,
+    updateWatcher,
+    labelMutation,
+  ];
+  const busy = writes.some((mutation) => mutation.isPending);
   const error =
     labels.error ??
     checklists.error ??
     links.error ??
     watchers.error ??
     tasks.error ??
-    mutation.error ??
-    labelMutation.error;
+    writes.map((mutation) => mutation.error).find(Boolean);
   const subscribed =
     watchers.data?.find((watcher) => watcher.user.id === user?.id)
       ?.subscribed ?? false;
@@ -106,9 +91,7 @@ export function TaskCollaboration({
     event.preventDefault();
     const title = checklistTitle.trim();
     if (!title) return;
-    mutation.mutate(() => createChecklist(projectId, task.id, title), {
-      onSuccess: () => setChecklistTitle(""),
-    });
+    createChecklist.mutate(title, { onSuccess: () => setChecklistTitle("") });
   }
 
   return (
@@ -165,7 +148,7 @@ export function TaskCollaboration({
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={mutation.isPending}
+                disabled={busy}
                 onClick={() =>
                   setEditing({ listId: list.id, text: list.title })
                 }
@@ -175,14 +158,12 @@ export function TaskCollaboration({
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={mutation.isPending}
+                disabled={busy}
                 onClick={() => {
                   if (
                     window.confirm(`Xóa checklist "${list.title}" và các mục?`)
                   )
-                    mutation.mutate(() =>
-                      deleteChecklist(projectId, task.id, list.id),
-                    );
+                    deleteChecklist.mutate(list.id);
                 }}
               >
                 Xóa checklist
@@ -194,9 +175,8 @@ export function TaskCollaboration({
                   event.preventDefault();
                   const title = editing.text.trim();
                   if (title && title !== list.title)
-                    mutation.mutate(
-                      () =>
-                        updateChecklist(projectId, task.id, list.id, title),
+                    updateChecklist.mutate(
+                      { id: list.id, title },
                       { onSuccess: () => setEditing(null) },
                     );
                 }}
@@ -219,7 +199,7 @@ export function TaskCollaboration({
                     <Button
                       type="submit"
                       disabled={
-                        mutation.isPending ||
+                        busy ||
                         !editing.text.trim() ||
                         editing.text.trim() === list.title
                       }
@@ -229,7 +209,7 @@ export function TaskCollaboration({
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={mutation.isPending}
+                      disabled={busy}
                       onClick={() => setEditing(null)}
                     >
                       Hủy
@@ -243,17 +223,13 @@ export function TaskCollaboration({
                 <label className="flex flex-1 items-center gap-2 text-sm">
                   <Checkbox
                     checked={item.done}
-                    disabled={mutation.isPending}
+                    disabled={busy}
                     onCheckedChange={(done) =>
-                      mutation.mutate(() =>
-                        updateChecklistItem(
-                          projectId,
-                          task.id,
-                          list.id,
-                          item.id,
-                          { done },
-                        ),
-                      )
+                      updateChecklistItem.mutate({
+                        checklistId: list.id,
+                        itemId: item.id,
+                        changes: { done },
+                      })
                     }
                   />
                   {item.content}
@@ -261,7 +237,7 @@ export function TaskCollaboration({
                 <Button
                   variant="ghost"
                   size="sm"
-                  disabled={mutation.isPending}
+                  disabled={busy}
                   aria-label={`Sửa ${item.content}`}
                   onClick={() =>
                     setEditing({
@@ -279,7 +255,7 @@ export function TaskCollaboration({
                     variant="ghost"
                     size="sm"
                     disabled={
-                      mutation.isPending ||
+                      busy ||
                       (direction === -1
                         ? index === 0
                         : index === list.items.length - 1)
@@ -298,15 +274,11 @@ export function TaskCollaboration({
                         return;
                       }
                       setOrderError(null);
-                      mutation.mutate(() =>
-                        updateChecklistItem(
-                          projectId,
-                          task.id,
-                          list.id,
-                          item.id,
-                          { position },
-                        ),
-                      );
+                      updateChecklistItem.mutate({
+                        checklistId: list.id,
+                        itemId: item.id,
+                        changes: { position },
+                      });
                     }}
                   >
                     {direction === -1 ? "Lên" : "Xuống"}
@@ -316,17 +288,13 @@ export function TaskCollaboration({
                   variant="ghost"
                   size="sm"
                   aria-label={`Xóa ${item.content}`}
-                  disabled={mutation.isPending}
+                  disabled={busy}
                   onClick={() => {
                     if (window.confirm(`Xóa mục "${item.content}"?`))
-                      mutation.mutate(() =>
-                        deleteChecklistItem(
-                          projectId,
-                          task.id,
-                          list.id,
-                          item.id,
-                        ),
-                      );
+                      deleteChecklistItem.mutate({
+                        checklistId: list.id,
+                        itemId: item.id,
+                      });
                   }}
                 >
                   Xóa
@@ -338,15 +306,12 @@ export function TaskCollaboration({
                       event.preventDefault();
                       const content = editing.text.trim();
                       if (content && content !== item.content)
-                        mutation.mutate(
-                          () =>
-                            updateChecklistItem(
-                              projectId,
-                              task.id,
-                              list.id,
-                              item.id,
-                              { content },
-                            ),
+                        updateChecklistItem.mutate(
+                          {
+                            checklistId: list.id,
+                            itemId: item.id,
+                            changes: { content },
+                          },
                           { onSuccess: () => setEditing(null) },
                         );
                     }}
@@ -369,7 +334,7 @@ export function TaskCollaboration({
                         <Button
                           type="submit"
                           disabled={
-                            mutation.isPending ||
+                            busy ||
                             !editing.text.trim() ||
                             editing.text.trim() === item.content
                           }
@@ -379,7 +344,7 @@ export function TaskCollaboration({
                         <Button
                           type="button"
                           variant="outline"
-                          disabled={mutation.isPending}
+                          disabled={busy}
                           onClick={() => setEditing(null)}
                         >
                           Hủy
@@ -396,14 +361,8 @@ export function TaskCollaboration({
                 event.preventDefault();
                 const content = (itemText[list.id] ?? "").trim();
                 if (content)
-                  mutation.mutate(
-                    () =>
-                      createChecklistItem(
-                        projectId,
-                        task.id,
-                        list.id,
-                        content,
-                      ),
+                  createChecklistItem.mutate(
+                    { checklistId: list.id, content },
                     {
                       onSuccess: () =>
                         setItemText((current) => ({
@@ -428,7 +387,7 @@ export function TaskCollaboration({
               <Button
                 type="submit"
                 disabled={
-                  mutation.isPending || !(itemText[list.id] ?? "").trim()
+                  busy || !(itemText[list.id] ?? "").trim()
                 }
               >
                 Thêm mục
@@ -446,7 +405,7 @@ export function TaskCollaboration({
           <Button
             type="submit"
             variant="outline"
-            disabled={mutation.isPending || !checklistTitle.trim()}
+            disabled={busy || !checklistTitle.trim()}
           >
             Thêm checklist
           </Button>
@@ -470,12 +429,10 @@ export function TaskCollaboration({
             <Button
               variant="ghost"
               size="sm"
-              disabled={mutation.isPending}
+              disabled={busy}
               onClick={() => {
                 if (window.confirm(`Xóa liên kết với "${link.task.title}"?`))
-                  mutation.mutate(() =>
-                    deleteLink(projectId, task.id, link.id),
-                  );
+                  deleteLink.mutate(link.id);
               }}
             >
               Xóa
@@ -486,8 +443,8 @@ export function TaskCollaboration({
           onSubmit={(event) => {
             event.preventDefault();
             if (target)
-              mutation.mutate(
-                () => createLink(projectId, task.id, target, kind),
+              createLink.mutate(
+                { targetTaskId: target, kind },
                 { onSuccess: () => setTarget("") },
               );
           }}
@@ -529,7 +486,7 @@ export function TaskCollaboration({
             <Button
               type="submit"
               variant="outline"
-              disabled={!target || mutation.isPending}
+              disabled={!target || busy}
             >
               Thêm liên kết
             </Button>
@@ -548,12 +505,10 @@ export function TaskCollaboration({
           variant="outline"
           className="self-start"
           disabled={
-            mutation.isPending || watchers.isPending || !!watchers.error
+            busy || watchers.isPending || !!watchers.error
           }
           onClick={() =>
-            mutation.mutate(() =>
-              updateWatcher(projectId, task.id, !subscribed),
-            )
+            updateWatcher.mutate(!subscribed)
           }
         >
           {subscribed ? "Ngừng theo dõi" : "Theo dõi"}

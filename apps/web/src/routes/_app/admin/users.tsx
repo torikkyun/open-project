@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import {
   useDeferredValue,
@@ -17,7 +16,12 @@ import {
 } from "lucide-react"
 
 import type { User, UserCreate, UserUpdate } from "@/api/types/users";
-import { createUser, deleteUser, listUsers, updateUser } from "@/api/endpoints/users";
+import {
+  useCreateUser,
+  useDeleteUser,
+  useUpdateUser,
+  useUsers,
+} from "@/services/users.service"
 import { useAuth } from "@/context/auth-provider"
 import { UserAvatar } from "@/components/common/user-avatar"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -61,8 +65,6 @@ export const Route = createFileRoute("/_app/admin/users")({
   component: AccountManagementPage,
 })
 
-const usersQueryKey = ["users"]
-
 type AccountDialog =
   | { type: "create" }
   | { type: "edit"; account: User }
@@ -71,53 +73,16 @@ type AccountDialog =
 function AccountManagementPage() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [accountDialog, setAccountDialog] = useState<AccountDialog>(null)
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null)
   const [copied, setCopied] = useState(false)
   const [search, setSearch] = useState("")
   const [roleFilter, setRoleFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
-  const usersQuery = useQuery({
-    queryKey: usersQueryKey,
-    queryFn: listUsers,
-    enabled: user?.role === "admin",
-  })
-  const createUserMutation = useMutation({
-    mutationFn: createUser,
-    onSuccess: (invite) => {
-      queryClient.setQueryData<User[]>(usersQueryKey, (accounts) =>
-        [...(accounts ?? []), invite.user].sort((a, b) =>
-          a.email.localeCompare(b.email),
-        ),
-      )
-      void queryClient.invalidateQueries({ queryKey: usersQueryKey })
-    },
-  })
-  const updateUserMutation = useMutation({
-    mutationFn: ({ id, changes }: { id: string; changes: UserUpdate }) =>
-      updateUser(id, changes),
-    onSuccess: (updatedUser) => {
-      queryClient.setQueryData<User[]>(usersQueryKey, (accounts) =>
-        accounts
-          ?.map((account) =>
-            account.id === updatedUser.id ? updatedUser : account,
-          )
-          .sort((a, b) => a.email.localeCompare(b.email)),
-      )
-      if (updatedUser.id === user?.id) login(updatedUser)
-      void queryClient.invalidateQueries({ queryKey: usersQueryKey })
-    },
-  })
-  const deleteUserMutation = useMutation({
-    mutationFn: deleteUser,
-    onSuccess: (_, deletedId) => {
-      queryClient.setQueryData<User[]>(usersQueryKey, (accounts) =>
-        accounts?.filter((account) => account.id !== deletedId),
-      )
-      void queryClient.invalidateQueries({ queryKey: usersQueryKey })
-    },
-  })
+  const usersQuery = useUsers(user?.role === "admin")
+  const createUserMutation = useCreateUser()
+  const updateUserMutation = useUpdateUser()
+  const deleteUserMutation = useDeleteUser()
 
   useEffect(() => {
     if (user && user.role !== "admin") {
@@ -171,15 +136,27 @@ function AccountManagementPage() {
     }
     updateUserMutation.mutate(
       { id: accountDialog.account.id, changes },
-      { onSuccess: () => setAccountDialog(null) },
+      {
+        onSuccess: (updated) => {
+          if (updated.id === user?.id) login(updated)
+          setAccountDialog(null)
+        },
+      },
     )
   }
 
   function toggleActive(account: User) {
-    updateUserMutation.mutate({
-      id: account.id,
-      changes: { is_active: !account.is_active },
-    })
+    updateUserMutation.mutate(
+      {
+        id: account.id,
+        changes: { is_active: !account.is_active },
+      },
+      {
+        onSuccess: (updated) => {
+          if (updated.id === user?.id) login(updated)
+        },
+      },
+    )
   }
 
   const savingAccount =

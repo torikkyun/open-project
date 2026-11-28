@@ -1,8 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UUID } from "@/api/types/common";
-import { archiveTask, listAllTasks } from "@/api/endpoints/tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useArchiveTask, useArchivedTasks } from "@/services/tasks.service";
 
 export function ProjectArchive({
   projectId,
@@ -11,26 +10,9 @@ export function ProjectArchive({
   projectId: UUID;
   projectKey: string;
 }) {
-  const client = useQueryClient();
-  const query = useQuery({
-    queryKey: ["project-archived-tasks", projectId],
-    queryFn: () => listAllTasks(projectId, true),
-  });
-  const restore = useMutation({
-    mutationFn: (id: UUID) => archiveTask(projectId, id, false),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({
-          queryKey: ["project-archived-tasks", projectId],
-        }),
-        client.invalidateQueries({ queryKey: ["project-tasks", projectId] }),
-        client.invalidateQueries({
-          queryKey: ["project-filtered-tasks", projectId],
-        }),
-        client.invalidateQueries({ queryKey: ["my-tasks"] }),
-      ]),
-  });
-  const archived = query.data?.filter((task) => task.archived_at) ?? [];
+  const query = useArchivedTasks(projectId);
+  const restore = useArchiveTask(projectId);
+  const archived = query.data ?? [];
   return (
     <section className="flex flex-col gap-4 overflow-auto p-4">
       <h2 className="font-medium">Công việc đã lưu trữ</h2>
@@ -59,7 +41,9 @@ export function ProjectArchive({
             <Button
               variant="outline"
               disabled={restore.isPending}
-              onClick={() => restore.mutate(task.id)}
+              onClick={() =>
+                restore.mutate({ taskId: task.id, archived: false })
+              }
             >
               Khôi phục
             </Button>

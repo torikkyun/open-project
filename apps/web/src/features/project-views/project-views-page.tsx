@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TaskPriority, UUID } from "@/api/types/common";
 import type { ViewFilters } from "@/api/types/projects";
-import { createView, deleteView, listViews, updateView } from "@/api/endpoints/views";
-import { listStatuses } from "@/api/endpoints/statuses";
-import { listLabels } from "@/api/endpoints/labels";
-import { listMembers } from "@/api/endpoints/members";
-import { listAllTasks, listTasks } from "@/api/endpoints/tasks";
 import { useAuth } from "@/context/auth-provider";
+import { useProjectLabels } from "@/services/labels.service";
+import { useProjectMembers } from "@/services/members.service";
+import { useProjectStatuses } from "@/services/statuses.service";
+import {
+  useCreateView,
+  useDeleteView,
+  useProjectViews,
+  useUpdateView,
+  useViewTasks,
+} from "@/services/views.service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -53,7 +57,6 @@ export function ProjectViews({
   isOwner: boolean;
 }) {
   const { user } = useAuth();
-  const client = useQueryClient();
   const [filters, setFilters] = useState<ViewFilters>({});
   const [viewId, setViewId] = useState("");
   const [viewType, setViewType] = useState<ViewType>("list");
@@ -61,39 +64,16 @@ export function ProjectViews({
   const [selectedName, setSelectedName] = useState("");
   const [isPrivate, setPrivate] = useState(false);
   const [offset, setOffset] = useState(0);
-  const views = useQuery({
-    queryKey: ["project-views", projectId],
-    queryFn: () => listViews(projectId),
-  });
-  const statuses = useQuery({
-    queryKey: ["project-statuses", projectId],
-    queryFn: () => listStatuses(projectId),
-  });
-  const labels = useQuery({
-    queryKey: ["project-labels", projectId],
-    queryFn: () => listLabels(projectId),
-  });
-  const members = useQuery({
-    queryKey: ["project-members", projectId],
-    queryFn: () => listMembers(projectId),
-  });
-  const tasks = useQuery({
-    queryKey: [
-      "project-filtered-tasks",
-      projectId,
-      filters,
-      viewType === "list" ? offset : "all",
-    ],
-    queryFn: () =>
-      viewType === "list"
-        ? listTasks(projectId, { filters, offset, limit: 50 })
-        : listAllTasks(projectId, false, filters),
-  });
-  const mutation = useMutation({
-    mutationFn: (action: () => Promise<unknown>) => action(),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: ["project-views", projectId] }),
-  });
+  const views = useProjectViews(projectId);
+  const statuses = useProjectStatuses(projectId);
+  const labels = useProjectLabels(projectId);
+  const members = useProjectMembers(projectId);
+  const tasks = useViewTasks({ projectId, filters, viewType, offset });
+  const createView = useCreateView(projectId);
+  const updateView = useUpdateView(projectId);
+  const deleteView = useDeleteView(projectId);
+  const writes = [createView, updateView, deleteView];
+  const busy = writes.some((mutation) => mutation.isPending);
   const selected = views.data?.find((view) => view.id === viewId);
   const canEdit = selected && (selected.created_by === user?.id || isOwner);
   const error =
@@ -102,7 +82,7 @@ export function ProjectViews({
     labels.error ??
     members.error ??
     tasks.error ??
-    mutation.error;
+    writes.map((mutation) => mutation.error).find(Boolean);
   const change = (next: ViewFilters) => {
     setFilters(next);
     setOffset(0);
@@ -333,9 +313,10 @@ export function ProjectViews({
             event.preventDefault();
             const nextName = selectedName.trim();
             if (nextName && nextName !== selected.name) {
-              mutation.mutate(() =>
-                updateView(projectId, selected.id, { name: nextName }),
-              );
+              updateView.mutate({
+                id: selected.id,
+                changes: { name: nextName },
+              });
             }
           }}
         >
@@ -356,7 +337,7 @@ export function ProjectViews({
               type="submit"
               variant="outline"
               disabled={
-                mutation.isPending ||
+                busy ||
                 !selectedName.trim() ||
                 selectedName.trim() === selected.name
               }
@@ -381,16 +362,15 @@ export function ProjectViews({
           Riêng tư
         </label>
         <Button
-          disabled={!name.trim() || mutation.isPending}
+          disabled={!name.trim() || busy}
           onClick={() =>
-            mutation.mutate(
-              () =>
-                createView(projectId, {
-                  name: name.trim(),
-                  view_type: viewType,
-                  filters,
-                  is_private: isPrivate,
-                }),
+            createView.mutate(
+              {
+                name: name.trim(),
+                view_type: viewType,
+                filters,
+                is_private: isPrivate,
+              },
               { onSuccess: () => setName("") },
             )
           }
@@ -400,14 +380,12 @@ export function ProjectViews({
         {canEdit && (
           <Button
             variant="outline"
-            disabled={mutation.isPending}
+            disabled={busy}
             onClick={() =>
-              mutation.mutate(() =>
-                updateView(projectId, selected.id, {
-                  filters,
-                  view_type: viewType,
-                }),
-              )
+              updateView.mutate({
+                id: selected.id,
+                changes: { filters, view_type: viewType },
+              })
             }
           >
             Cập nhật bộ lọc và kiểu hiển thị
@@ -416,10 +394,10 @@ export function ProjectViews({
         {canEdit && (
           <Button
             variant="destructive"
-            disabled={mutation.isPending}
+            disabled={busy}
             onClick={() => {
               if (window.confirm(`Xóa bộ lọc "${selected.name}"?`))
-                mutation.mutate(() => deleteView(projectId, selected.id), {
+                deleteView.mutate(selected.id, {
                   onSuccess: () => {
                     setViewId("");
                     setViewType("list");

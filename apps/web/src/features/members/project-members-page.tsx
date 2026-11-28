@@ -1,10 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
 import type { Project } from "@/api/types/projects";
 import type { UUID } from "@/api/types/common";
-import { addMember, listMemberCandidates, listMembers, removeMember } from "@/api/endpoints/members";
 import { useAuth } from "@/context/auth-provider";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -16,47 +14,29 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox";
-import { memberQueryKey } from "@/features/tasks/constants/task";
-
-const candidateQueryKey = (projectId: UUID) => [
-  "project-member-candidates",
-  projectId,
-];
+import {
+  useAddMember,
+  useMemberCandidates,
+  useProjectMembers,
+  useRemoveMember,
+} from "@/services/members.service";
 
 export function ProjectMembers({ project }: { project: Project }) {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<UUID | null>(null);
   const isOwner = user?.id === project.owner_id;
 
-  const membersQuery = useQuery({
-    queryKey: memberQueryKey(project.id),
-    queryFn: () => listMembers(project.id),
-  });
-  const candidatesQuery = useQuery({
-    queryKey: candidateQueryKey(project.id),
-    queryFn: () => listMemberCandidates(project.id),
-    enabled: isOwner,
-  });
+  const membersQuery = useProjectMembers(project.id);
+  const candidatesQuery = useMemberCandidates(project.id, isOwner);
   const members = membersQuery.data ?? [];
   const candidates = candidatesQuery.data ?? [];
 
-  function refresh() {
+  function resetSelection() {
     setSelected(null);
-    void queryClient.invalidateQueries({ queryKey: memberQueryKey(project.id) });
-    void queryClient.invalidateQueries({
-      queryKey: candidateQueryKey(project.id),
-    });
   }
 
-  const addMutation = useMutation({
-    mutationFn: (userId: UUID) => addMember(project.id, userId),
-    onSuccess: refresh,
-  });
-  const removeMutation = useMutation({
-    mutationFn: (userId: UUID) => removeMember(project.id, userId),
-    onSuccess: refresh,
-  });
+  const addMutation = useAddMember(project.id);
+  const removeMutation = useRemoveMember(project.id);
   const error =
     membersQuery.error ??
     addMutation.error ??
@@ -75,7 +55,7 @@ export function ProjectMembers({ project }: { project: Project }) {
           autoHighlight
           onValueChange={(id) => {
             setSelected(id);
-            if (id) addMutation.mutate(id);
+            if (id) addMutation.mutate(id, { onSuccess: resetSelection });
           }}
         >
           <ComboboxInput
@@ -139,7 +119,9 @@ export function ProjectMembers({ project }: { project: Project }) {
                   aria-label={`Xóa ${member.full_name} khỏi dự án`}
                   title="Xóa khỏi dự án"
                   disabled={!isOwner || removeMutation.isPending}
-                  onClick={() => removeMutation.mutate(member.id)}
+                  onClick={() =>
+                removeMutation.mutate(member.id, { onSuccess: resetSelection })
+              }
                 >
                   <Trash2 aria-hidden="true" />
                 </Button>

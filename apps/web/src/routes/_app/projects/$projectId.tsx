@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -11,7 +10,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
-import { listProjects } from "@/api/endpoints/projects";
+import { useProjects } from "@/services/projects.service";
 import { useAuth } from "@/context/auth-provider";
 import {
   Breadcrumb,
@@ -54,11 +53,7 @@ function ProjectPage() {
   const { projectId } = Route.useParams();
   const { user } = useAuth();
   const [githubOpen, setGithubOpen] = useState(false);
-  const projectsQuery = useQuery({
-    queryKey: ["projects"],
-    queryFn: listProjects,
-    enabled: typeof window !== "undefined",
-  });
+  const projectsQuery = useProjects(typeof window !== "undefined");
   const project = projectsQuery.data?.find((item) => item.id === projectId);
   const isOwner = !!project && user?.id === project.owner_id;
 

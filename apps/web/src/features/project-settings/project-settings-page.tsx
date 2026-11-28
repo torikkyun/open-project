@@ -1,9 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProjectStatus } from "@/api/types/projects";
 import type { UUID } from "@/api/types/common";
-import { createStatus, deleteStatus, listStatuses, reorderStatuses, updateStatus } from "@/api/endpoints/statuses";
-import { createLabel, deleteLabel, listLabels, updateLabel } from "@/api/endpoints/labels";
+import {
+  useCreateStatus,
+  useDeleteStatus,
+  useProjectStatuses,
+  useReorderStatuses,
+  useUpdateStatus,
+} from "@/services/statuses.service";
+import {
+  useCreateLabel,
+  useDeleteLabel,
+  useProjectLabels,
+  useUpdateLabel,
+} from "@/services/labels.service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -28,54 +38,50 @@ export function ProjectSettings({
   projectId: UUID;
   isOwner: boolean;
 }) {
-  const client = useQueryClient();
   const [statusName, setStatusName] = useState("");
   const [statusCategory, setStatusCategory] =
     useState<ProjectStatus["category"]>("unstarted");
   const [statusColor, setStatusColor] = useState("#6b7280");
   const [labelName, setLabelName] = useState("");
   const [labelColor, setLabelColor] = useState("#6b7280");
-  const statuses = useQuery({
-    queryKey: ["project-statuses", projectId],
-    queryFn: () => listStatuses(projectId),
-  });
-  const labels = useQuery({
-    queryKey: ["project-labels", projectId],
-    queryFn: () => listLabels(projectId),
-  });
-  const mutation = useMutation({
-    mutationFn: (action: () => Promise<unknown>) => action(),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: ["project-statuses", projectId] }),
-        client.invalidateQueries({ queryKey: ["project-labels", projectId] }),
-        client.invalidateQueries({ queryKey: ["project-tasks", projectId] }),
-        client.invalidateQueries({
-          queryKey: ["project-filtered-tasks", projectId],
-        }),
-        client.invalidateQueries({ queryKey: ["my-tasks"] }),
-        client.invalidateQueries({
-          queryKey: ["project-archived-tasks", projectId],
-        }),
-      ]),
-  });
-  const error = statuses.error ?? labels.error ?? mutation.error;
+  const statuses = useProjectStatuses(projectId);
+  const labels = useProjectLabels(projectId);
+  const createStatus = useCreateStatus(projectId);
+  const updateStatus = useUpdateStatus(projectId);
+  const deleteStatus = useDeleteStatus(projectId);
+  const reorderStatuses = useReorderStatuses(projectId);
+  const createLabel = useCreateLabel(projectId);
+  const updateLabel = useUpdateLabel(projectId);
+  const deleteLabel = useDeleteLabel(projectId);
+  const mutations = [
+    createStatus,
+    updateStatus,
+    deleteStatus,
+    reorderStatuses,
+    createLabel,
+    updateLabel,
+    deleteLabel,
+  ];
+  const busy = mutations.some((mutation) => mutation.isPending);
+  const error =
+    statuses.error ??
+    labels.error ??
+    mutations.map((mutation) => mutation.error).find(Boolean);
   const options = statuses.data ?? [];
   function reorder(index: number, step: number) {
     const ids = options.map((item) => item.id);
     const next = index + step;
     if (next < 0 || next >= ids.length) return;
     [ids[index], ids[next]] = [ids[next], ids[index]];
-    mutation.mutate(() => reorderStatuses(projectId, ids));
+    reorderStatuses.mutate(ids);
   }
-  function rename(
+  function submitName(
     event: FormEvent<HTMLFormElement>,
-    action: (name: string) => Promise<unknown>,
+    apply: (name: string) => void,
   ) {
     event.preventDefault();
     const value = new FormData(event.currentTarget).get("name");
-    if (typeof value === "string" && value.trim())
-      mutation.mutate(() => action(value.trim()));
+    if (typeof value === "string" && value.trim()) apply(value.trim());
   }
   return (
     <div className="flex flex-col gap-8 overflow-auto p-4">
@@ -102,8 +108,8 @@ export function ProjectSettings({
                 <form
                   className="flex flex-wrap items-center gap-2"
                   onSubmit={(event) =>
-                    rename(event, (name) =>
-                      updateStatus(projectId, status.id, { name }),
+                    submitName(event, (name) =>
+                      updateStatus.mutate({ id: status.id, changes: { name } }),
                     )
                   }
                 >
@@ -117,7 +123,7 @@ export function ProjectSettings({
                   <Button
                     type="submit"
                     variant="outline"
-                    disabled={mutation.isPending}
+                    disabled={busy}
                   >
                     Lưu tên
                   </Button>
@@ -125,13 +131,14 @@ export function ProjectSettings({
                 <NativeSelect
                   aria-label={`Nhóm trạng thái ${status.name}`}
                   value={status.category}
-                  disabled={mutation.isPending}
+                  disabled={busy}
                   onChange={(event) => {
                     const category = event.target
                       .value as ProjectStatus["category"];
-                    mutation.mutate(() =>
-                      updateStatus(projectId, status.id, { category }),
-                    );
+                    updateStatus.mutate({
+                      id: status.id,
+                      changes: { category },
+                    });
                   }}
                 >
                   {categories.map((category) => (
@@ -147,18 +154,19 @@ export function ProjectSettings({
                   type="color"
                   aria-label={`Màu trạng thái ${status.name}`}
                   value={status.color}
-                  disabled={mutation.isPending}
+                  disabled={busy}
                   onChange={(event) => {
                     const color = event.target.value;
-                    mutation.mutate(() =>
-                      updateStatus(projectId, status.id, { color }),
-                    );
+                    updateStatus.mutate({
+                      id: status.id,
+                      changes: { color },
+                    });
                   }}
                   className="w-12"
                 />
                 <Button
                   variant="outline"
-                  disabled={index === 0 || mutation.isPending}
+                  disabled={index === 0 || busy}
                   aria-label={`Đưa ${status.name} lên`}
                   onClick={() => reorder(index, -1)}
                 >
@@ -166,7 +174,7 @@ export function ProjectSettings({
                 </Button>
                 <Button
                   variant="outline"
-                  disabled={index === options.length - 1 || mutation.isPending}
+                  disabled={index === options.length - 1 || busy}
                   aria-label={`Đưa ${status.name} xuống`}
                   onClick={() => reorder(index, 1)}
                 >
@@ -188,7 +196,7 @@ export function ProjectSettings({
                 </NativeSelect>
                 <Button
                   variant="destructive"
-                  disabled={mutation.isPending}
+                  disabled={busy}
                   onClick={() => {
                     const select = document.getElementById(
                       `move-${status.id}`,
@@ -199,9 +207,7 @@ export function ProjectSettings({
                         `Xóa trạng thái "${status.name}"${moveTo ? " và chuyển công việc sang trạng thái đã chọn" : ""}?`,
                       )
                     )
-                      mutation.mutate(() =>
-                        deleteStatus(projectId, status.id, moveTo),
-                      );
+                      deleteStatus.mutate({ id: status.id, moveTo });
                   }}
                 >
                   Xóa
@@ -225,13 +231,12 @@ export function ProjectSettings({
             onSubmit={(event) => {
               event.preventDefault();
               if (statusName.trim())
-                mutation.mutate(
-                  () =>
-                    createStatus(projectId, {
-                      name: statusName.trim(),
-                      category: statusCategory,
-                      color: statusColor,
-                    }),
+                createStatus.mutate(
+                  {
+                    name: statusName.trim(),
+                    category: statusCategory,
+                    color: statusColor,
+                  },
                   { onSuccess: () => setStatusName("") },
                 );
             }}
@@ -278,7 +283,7 @@ export function ProjectSettings({
               </Field>
               <Button
                 type="submit"
-                disabled={mutation.isPending || !statusName.trim()}
+                disabled={busy || !statusName.trim()}
               >
                 Thêm trạng thái
               </Button>
@@ -297,8 +302,8 @@ export function ProjectSettings({
             <form
               className="flex items-center gap-2"
               onSubmit={(event) =>
-                rename(event, (name) =>
-                  updateLabel(projectId, label.id, { name }),
+                submitName(event, (name) =>
+                  updateLabel.mutate({ id: label.id, changes: { name } }),
                 )
               }
             >
@@ -312,7 +317,7 @@ export function ProjectSettings({
               <Button
                 type="submit"
                 variant="outline"
-                disabled={mutation.isPending}
+                disabled={busy}
               >
                 Lưu tên
               </Button>
@@ -322,22 +327,20 @@ export function ProjectSettings({
               aria-label={`Màu nhãn ${label.name}`}
               value={label.color}
               className="w-12"
-              disabled={mutation.isPending}
+              disabled={busy}
               onChange={(event) => {
                 const color = event.target.value;
-                mutation.mutate(() =>
-                  updateLabel(projectId, label.id, { color }),
-                );
+                updateLabel.mutate({ id: label.id, changes: { color } });
               }}
             />
             <Button
               variant="destructive"
-              disabled={mutation.isPending}
+              disabled={busy}
               onClick={() => {
                 if (
                   window.confirm(`Xóa nhãn "${label.name}" khỏi mọi công việc?`)
                 )
-                  mutation.mutate(() => deleteLabel(projectId, label.id));
+                  deleteLabel.mutate(label.id);
               }}
             >
               Xóa
@@ -348,12 +351,8 @@ export function ProjectSettings({
           onSubmit={(event) => {
             event.preventDefault();
             if (labelName.trim())
-              mutation.mutate(
-                () =>
-                  createLabel(projectId, {
-                    name: labelName.trim(),
-                    color: labelColor,
-                  }),
+              createLabel.mutate(
+                { name: labelName.trim(), color: labelColor },
                 { onSuccess: () => setLabelName("") },
               );
           }}
@@ -380,7 +379,7 @@ export function ProjectSettings({
             </Field>
             <Button
               type="submit"
-              disabled={mutation.isPending || !labelName.trim()}
+              disabled={busy || !labelName.trim()}
             >
               Thêm nhãn
             </Button>

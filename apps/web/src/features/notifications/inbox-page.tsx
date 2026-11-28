@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { Notification } from "@/api/types/notifications";
-import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/api/endpoints/notifications";
 import { useAuth } from "@/context/auth-provider";
+import {
+  useMarkNotificationsRead,
+  useNotifications,
+} from "@/services/notifications.service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,27 +20,10 @@ const descriptions: Record<Notification["type"], string> = {
 
 export function InboxPage() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const query = useQuery({
-    queryKey: ["notifications", user?.id, offset, unreadOnly],
-    queryFn: () => listNotifications(offset, unreadOnly),
-    enabled: !!user,
-  });
-  const mutation = useMutation({
-    mutationFn: (id: string | null) =>
-      id ? markNotificationRead(id) : markAllNotificationsRead(),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["notifications", user?.id],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["notification-count", user?.id],
-        }),
-      ]),
-  });
+  const query = useNotifications(user?.id, offset, unreadOnly);
+  const mutation = useMarkNotificationsRead(user?.id);
 
   return (
     <main className="h-svh overflow-auto p-4 pt-14 sm:p-6 md:pt-6">
