@@ -12,7 +12,7 @@ import {
 } from "../task-meta";
 import type { TaskListContext } from "../task-list-types";
 import { TaskTitleInput } from "../task-title-input";
-import { columnHelper } from "./task-table-features";
+import { columnHelper } from "../task-table-features";
 
 export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
   return columnHelper.columns([

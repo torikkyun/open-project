@@ -15,7 +15,7 @@ import { NewTaskRow } from "./list/new-task-row";
 import { QuickCreateFooter } from "./list/quick-create-footer";
 import { SortableTaskRow } from "./list/sortable-task-row";
 import { createTaskColumns } from "./list/task-columns";
-import { taskFeatures } from "./list/task-table-features";
+import { taskFeatures } from "./task-table-features";
 
 export function ProjectTaskList({
   projectId,
