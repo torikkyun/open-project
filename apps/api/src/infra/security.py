@@ -66,7 +66,12 @@ def create_access_token(subject: UUID) -> str:
     expires_at = datetime.now(UTC) + timedelta(
         minutes=settings.auth_token_expire_minutes
     )
-    payload = {"sub": str(subject), "type": "access", "exp": expires_at}
+    payload = {
+        "sub": str(subject),
+        "type": "access",
+        "exp": expires_at,
+        "jti": secrets.token_hex(16),
+    }
     return jwt.encode(payload, settings.auth_secret_key, algorithm="HS256")
 
 
@@ -75,7 +80,12 @@ def create_refresh_token(subject: UUID) -> str:
     expires_at = datetime.now(UTC) + timedelta(
         days=settings.auth_refresh_token_expire_days
     )
-    payload = {"sub": str(subject), "type": "refresh", "exp": expires_at}
+    payload = {
+        "sub": str(subject),
+        "type": "refresh",
+        "exp": expires_at,
+        "jti": secrets.token_hex(16),
+    }
     return jwt.encode(payload, settings.auth_secret_key, algorithm="HS256")
 
 

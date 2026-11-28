@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
+from src.infra.settings import settings
 from tests.helpers import (
     add_member,
     create_project,
@@ -111,3 +113,76 @@ async def test_task_create_defaults_and_invalid_status(auth_client):
         },
     )
     assert missing.status_code == 422
+
+
+async def test_due_windows_pagination_and_parent_filter(auth_client):
+    _, client = await auth_client("owner-filter-edges@example.com")
+    project = await create_project(client, key="EDGE")
+    project_id = UUID(project["id"])
+    todo = await status_by_key(client, project_id, "todo")
+
+    timezone = ZoneInfo(settings.app_timezone)
+    now = datetime.now(timezone)
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    today_task = await create_task(
+        client,
+        project_id,
+        title="Hôm nay",
+        status_id=UUID(todo["id"]),
+        due_at=(day_start + timedelta(hours=12)).isoformat(),
+    )
+    week_task = await create_task(
+        client,
+        project_id,
+        title="Trong tuần",
+        status_id=UUID(todo["id"]),
+        due_at=(day_start + timedelta(days=3, hours=12)).isoformat(),
+    )
+    later = await create_task(
+        client,
+        project_id,
+        title="Tuần sau",
+        status_id=UUID(todo["id"]),
+        due_at=(day_start + timedelta(days=10)).isoformat(),
+    )
+    parent = await create_task(client, project_id, title="Cha")
+    child = await create_task(
+        client, project_id, title="Con", parent_task_id=parent["id"]
+    )
+
+    async def ids(params: dict) -> set[str]:
+        response = await client.get(
+            f"/api/v1/projects/{project['id']}/tasks", params=params
+        )
+        assert response.status_code == 200, response.text
+        return {item["id"] for item in response.json()}
+
+    assert await ids({"due": "today"}) == {today_task["id"]}
+    assert await ids({"due": "week"}) == {today_task["id"], week_task["id"]}
+    assert await ids({"due_from": (day_start + timedelta(days=2)).isoformat()}) == {
+        week_task["id"],
+        later["id"],
+    }
+    assert await ids({"due_to": (day_start + timedelta(days=4)).isoformat()}) == {
+        today_task["id"],
+        week_task["id"],
+    }
+    assert await ids({"parent_task_id": parent["id"]}) == {child["id"]}
+
+    full = await client.get(
+        f"/api/v1/projects/{project['id']}/tasks", params={"limit": 100}
+    )
+    full_ids = [item["id"] for item in full.json()]
+    paged = await client.get(
+        f"/api/v1/projects/{project['id']}/tasks",
+        params={"limit": 2, "offset": 1},
+    )
+    assert paged.status_code == 200
+    assert [item["id"] for item in paged.json()] == full_ids[1:3]
+
+    for params in ({"limit": 0}, {"limit": 101}, {"offset": -1}):
+        invalid = await client.get(
+            f"/api/v1/projects/{project['id']}/tasks", params=params
+        )
+        assert invalid.status_code == 422, params

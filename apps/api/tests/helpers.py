@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import select
 
 from src.infra.db.session import get_session_factory
@@ -39,11 +39,12 @@ async def create_user(
 
 async def login(
     client: AsyncClient, email: str, password: str = DEFAULT_PASSWORD
-) -> None:
+) -> Response:
     response = await client.post(
         "/api/v1/auth/login", json={"email": email, "password": password}
     )
     assert response.status_code == 204, response.text
+    return response
 
 
 async def create_project(
@@ -51,10 +52,11 @@ async def create_project(
     *,
     key: str = "OP",
     name: str = "Open Project",
+    description: str | None = None,
 ) -> dict:
     response = await client.post(
         "/api/v1/projects",
-        json={"name": name, "project_key": key, "description": None},
+        json={"name": name, "project_key": key, "description": description},
     )
     assert response.status_code == 201, response.text
     return response.json()
@@ -100,3 +102,78 @@ async def add_member(client: AsyncClient, project_id: UUID, user_id: UUID) -> No
         json={"user_id": str(user_id)},
     )
     assert response.status_code == 204, response.text
+
+
+async def create_api_token(client: AsyncClient, name: str = "test") -> str:
+    response = await client.post("/api/v1/users/me/api-tokens", json={"name": name})
+    assert response.status_code == 201, response.text
+    return response.json()["token"]
+
+
+async def create_label(
+    client: AsyncClient,
+    project_id: UUID,
+    *,
+    name: str = "bug",
+    color: str = "#ef4444",
+) -> dict:
+    response = await client.post(
+        f"/api/v1/projects/{project_id}/labels",
+        json={"name": name, "color": color},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def create_comment(
+    client: AsyncClient,
+    project_id: UUID,
+    task_id: UUID,
+    body: str = "Bình luận",
+    *,
+    reply_to_id: UUID | None = None,
+) -> dict:
+    payload: dict = {"body": body}
+    if reply_to_id is not None:
+        payload["reply_to_id"] = str(reply_to_id)
+    response = await client.post(
+        f"/api/v1/projects/{project_id}/tasks/{task_id}/comments",
+        json=payload,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def upload_attachment(
+    client: AsyncClient,
+    project_id: UUID,
+    task_id: UUID,
+    *,
+    filename: str = "tep.pdf",
+    content: bytes = b"%PDF-1.4 test",
+    content_type: str = "application/pdf",
+    comment_id: UUID | None = None,
+) -> dict:
+    data = {"comment_id": str(comment_id)} if comment_id is not None else None
+    response = await client.post(
+        f"/api/v1/projects/{project_id}/tasks/{task_id}/attachments",
+        files={"file": (filename, content, content_type)},
+        data=data,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def set_project_github(
+    client: AsyncClient,
+    project_id: UUID,
+    *,
+    repo: str = "owner/repo",
+    secret: str = "s" * 32,
+) -> dict:
+    response = await client.patch(
+        f"/api/v1/projects/{project_id}",
+        json={"github_repo": repo, "github_webhook_secret": secret},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()

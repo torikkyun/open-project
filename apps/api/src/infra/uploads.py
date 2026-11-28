@@ -48,7 +48,7 @@ async def save_upload(
 
     contents = await file.read(max_size + 1)
     if len(contents) > max_size:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, size_error)
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, size_error)
 
     filename = f"{uuid4().hex}{extension}"
     (upload_directory(subdir) / filename).write_bytes(contents)

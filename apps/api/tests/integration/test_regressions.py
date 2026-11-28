@@ -1,10 +1,8 @@
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import UUID
 
 from tests.helpers import add_member, create_project, create_task, status_by_key
-
-TEST_MEDIA_ROOT = Path(__file__).resolve().parents[1] / ".test-media"
+from tests.support.paths import TEST_MEDIA_ROOT
 
 
 async def test_unauthenticated_and_non_member(auth_client, client):

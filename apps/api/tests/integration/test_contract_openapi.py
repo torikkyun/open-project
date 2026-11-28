@@ -1,11 +1,9 @@
-from pathlib import Path
-
 import yaml
 
 from src.main import app
+from tests.support.paths import PROJECT_ROOT
 
-ROOT = Path(__file__).resolve().parents[3]
-CONTRACT = ROOT / "docs" / "openapi.yaml"
+CONTRACT = PROJECT_ROOT / "docs" / "openapi.yaml"
 
 
 def contract() -> dict:
@@ -62,3 +60,30 @@ def test_contract_documents_auth_and_errors() -> None:
     assert document["servers"][0]["url"] == "/api/v1"
     assert "cookieAuth" in document["components"]["securitySchemes"]
     assert "bearerAuth" in document["components"]["securitySchemes"]
+
+
+def test_generated_operation_ids_are_unique() -> None:
+    generated = app.openapi()["paths"]
+    methods = {"get", "post", "put", "patch", "delete"}
+    operation_ids = [
+        operation["operationId"]
+        for operations in generated.values()
+        for method, operation in operations.items()
+        if method in methods
+    ]
+    assert operation_ids
+    assert len(operation_ids) == len(set(operation_ids))
+
+
+def test_generated_openapi_exposes_core_routes() -> None:
+    paths = app.openapi()["paths"]
+    assert {
+        "/api/v1/auth/login",
+        "/api/v1/auth/refresh",
+        "/api/v1/users/me",
+        "/api/v1/projects",
+        "/api/v1/projects/{project_id}/tasks",
+        "/api/v1/notifications",
+        "/api/v1/mcp",
+        "/api/v1/integrations/github/webhook",
+    } <= set(paths)
