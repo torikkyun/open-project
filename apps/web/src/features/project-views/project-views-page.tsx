@@ -28,7 +28,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { SavedViewLayout } from "./components/saved-view-layouts";
+import { SavedViewLayout } from "./components/saved-view-layout";
 import { ViewTypeControl, type ViewType } from "./components/view-type-control";
 
 const priorities: { value: TaskPriority; label: string }[] = [

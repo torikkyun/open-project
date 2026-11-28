@@ -4,7 +4,8 @@ import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import type { Task } from "@/api/types/tasks";
-import { SavedCalendar, SavedViewLayout } from "./saved-view-layouts";
+import { SavedCalendar } from "./saved-calendar";
+import { SavedViewLayout } from "./saved-view-layout";
 import { localDate } from "../utils/view-layout";
 import { ViewTypeControl, type ViewType } from "./view-type-control";
 
