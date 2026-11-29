@@ -3,12 +3,12 @@ import { assetUrl } from "@/api/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 function initials(fullName: string) {
-  return fullName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
+  const words = fullName.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "";
+  // Lấy theo grapheme để tên bắt đầu bằng emoji không tạo ra ký tự lỗi.
+  const first = [...words[0]][0] ?? "";
+  const last = words.length > 1 ? ([...words[words.length - 1]][0] ?? "") : "";
+  return `${first}${last}`.toUpperCase();
 }
 
 export function UserAvatar({

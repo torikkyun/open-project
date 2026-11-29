@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import {
@@ -7,6 +12,7 @@ import {
   getTask,
   listAllTasks,
   listMyTasks,
+  listTasks,
   reorderTasks,
   updateTask as requestUpdateTask,
 } from "@/api/endpoints/tasks";
@@ -31,9 +37,46 @@ export function useProjectTasks(projectId: UUID) {
   });
 }
 
+// Số việc mỗi cột tải một lần. Bấm "Tải thêm" thì tăng dần, nên dự án lớn
+// không phải tải hết mọi việc ngay từ đầu.
+export const BOARD_PAGE_SIZE = 40;
+
+export type BoardColumnFilters = {
+  q?: string;
+  unassigned?: boolean;
+  assigneeId?: UUID | null;
+};
+
+// Một query cho mỗi cột của board: lọc theo trạng thái ở server, chỉ tải
+// `limit` việc đầu tiên. Đổi bộ lọc hoặc bấm "Tải thêm" sẽ đổi query key.
+export function useBoardColumns(
+  projectId: UUID,
+  statuses: ProjectStatus[],
+  filters: BoardColumnFilters,
+  limits: Record<string, number>,
+) {
+  return useQueries({
+    queries: statuses.map((status) => {
+      const limit = limits[status.id] ?? BOARD_PAGE_SIZE;
+      return {
+        queryKey: qk.boardColumn(projectId, status.id, filters, limit),
+        queryFn: () =>
+          listTasks(projectId, {
+            statusId: status.id,
+            limit,
+            filters: {
+              q: filters.q,
+              unassigned: filters.unassigned,
+              assignee_ids: filters.assigneeId ? [filters.assigneeId] : undefined,
+            },
+          }),
+      };
+    }),
+  });
+}
+
 // What every task view (list, board, timeline, detail) starts from.
-export function useProjectTaskData(projectId: UUID) {
-  const tasksQuery = useProjectTasks(projectId);
+export function useProjectTaskData(projectId: UUID) {  const tasksQuery = useProjectTasks(projectId);
   const membersQuery = useProjectMembers(projectId);
   const statusesQuery = useProjectStatuses(projectId);
   const tasks = tasksQuery.data ?? [];

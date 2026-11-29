@@ -27,7 +27,7 @@ export function DashboardPage() {
   const projects = projectsQuery.data ?? [];
 
   return (
-    <main className="h-svh overflow-auto bg-muted/20 p-4 pt-14 sm:p-6 md:pt-6">
+    <main className="h-full overflow-auto p-4 sm:p-6">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <div className="shrink-0">
           <h1 className="text-xl font-semibold">Không gian làm việc</h1>
@@ -82,7 +82,8 @@ export function DashboardPage() {
             ))}
           </ItemGroup>
         ) : (
-          <Empty className="border bg-background">
+          <div className="rounded-xl border bg-background">
+            <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <FolderPlus aria-hidden="true" />
@@ -92,7 +93,8 @@ export function DashboardPage() {
                 Chọn dự án ở thanh bên hoặc tạo dự án mới.
               </EmptyDescription>
             </EmptyHeader>
-          </Empty>
+            </Empty>
+          </div>
         )}
       </div>
     </main>

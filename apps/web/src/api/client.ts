@@ -1,6 +1,41 @@
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1"
-).replace(/\/+$/, "")
+const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL
+
+function isLoopbackHost(hostname: string) {
+  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase()
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "::1" ||
+    host === "0.0.0.0" ||
+    host.startsWith("127.")
+  )
+}
+
+// Chrome coi http://localhost là trustworthy nên fallback dev không bị chặn
+// mixed content. Bản production thiếu hoặc trỏ về loopback sẽ gửi email/mật
+// khẩu tới process bất kỳ trên máy, nên dừng ngay thay vì đoán địa chỉ.
+if (import.meta.env.PROD) {
+  if (!configuredBaseUrl) {
+    throw new Error("Thiếu VITE_API_BASE_URL cho bản build production")
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(configuredBaseUrl)
+  } catch {
+    throw new Error("VITE_API_BASE_URL phải là URL tuyệt đối")
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("VITE_API_BASE_URL chỉ nhận http hoặc https")
+  }
+  if (isLoopbackHost(parsed.hostname)) {
+    throw new Error("VITE_API_BASE_URL production không được trỏ về loopback")
+  }
+}
+
+const API_BASE_URL = (configuredBaseUrl ?? "http://localhost:8000/api/v1").replace(
+  /\/+$/,
+  "",
+)
 
 export function assetUrl(path: string): string {
   return path.startsWith("http") ? path : `${API_BASE_URL.replace(/\/api\/v1$/, "")}${path}`

@@ -33,7 +33,7 @@ export function TimelineToolbar({
 }) {
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0" style={{ width: "min(52rem, 58%)" }}>
+      <div className="min-w-0 flex-1">
         <TaskListFilters
           search={search}
           setSearch={onSearchChange}
@@ -45,29 +45,41 @@ export function TimelineToolbar({
           statuses={statuses}
         />
       </div>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={onToday}>
-          <CalendarDays data-icon="inline-start" />
-          Hôm nay
-        </Button>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
         <div
-          className="flex items-center rounded-lg border border-border/70 bg-muted/40 p-0.5"
+          className="inline-flex items-center gap-0.5 rounded-lg bg-muted/60 p-0.5"
           role="group"
           aria-label="Độ chia timeline"
         >
-          {scaleOptions.map((option) => (
-            <Button
-              key={option.value}
-              type="button"
-              size="sm"
-              variant={scale === option.value ? "secondary" : "ghost"}
-              aria-pressed={scale === option.value}
-              onClick={() => onScaleChange(option.value)}
-            >
-              {option.label}
-            </Button>
-          ))}
+          {scaleOptions.map((option) => {
+            const active = scale === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onScaleChange(option.value)}
+                className={`h-6 rounded-md px-2 text-meta transition-colors duration-150 ${
+                  active
+                    ? "bg-background font-medium text-foreground shadow-sm ring-1 ring-border/50"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onToday}
+          className="h-7 text-xs"
+        >
+          <CalendarDays data-icon="inline-start" />
+          Hôm nay
+        </Button>
       </div>
     </div>
   );

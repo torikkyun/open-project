@@ -12,6 +12,7 @@ export function invalidateProjectTaskLists(
     client.invalidateQueries({ queryKey: qk.tasks(projectId) }),
     client.invalidateQueries({ queryKey: qk.filteredTasks(projectId) }),
     client.invalidateQueries({ queryKey: qk.archivedTasks(projectId) }),
+    client.invalidateQueries({ queryKey: qk.boardColumn(projectId) }),
     client.invalidateQueries({ queryKey: qk.myTasks }),
   ]);
 }

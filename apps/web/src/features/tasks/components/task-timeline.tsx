@@ -67,7 +67,6 @@ export function ProjectTimeline({
     dragRevision,
     setDragRevision,
     scrollRef,
-    leftColumnRef,
     taskData,
     tasks,
     taskGroups,
@@ -79,6 +78,7 @@ export function ProjectTimeline({
     dayWidth,
     timelineWidth,
     gridStyle,
+    rowGridStyle,
     keyPrefix,
     todayOffset,
     scrollToToday,
@@ -136,7 +136,8 @@ export function ProjectTimeline({
         handleTaskDrop(source.id, source.index);
       }}
     >
-      <section className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col gap-2 overflow-hidden rounded-lg border bg-background p-2">
+      <div className="flex min-h-0 min-w-0 max-w-full flex-1 gap-3 overflow-hidden">
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden p-1.5">
         <TimelineToolbar
           search={search}
           onSearchChange={setSearch}
@@ -153,10 +154,12 @@ export function ProjectTimeline({
 
         <TimelineErrors tasks={taskData} />
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-          <div className="flex h-full min-h-0 min-w-0">
+        <div
+          ref={scrollRef}
+          className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain"
+        >
+          <div className="flex w-max min-w-full">
             <TimelineList
-              leftColumnRef={leftColumnRef}
               taskData={taskData}
               table={table}
               tableOrderKey={tableOrderKey}
@@ -173,13 +176,13 @@ export function ProjectTimeline({
             />
 
             <TimelineTrack
-              scrollRef={scrollRef}
               timeline={timeline}
               segments={segments}
               scale={scale}
               dayWidth={dayWidth}
               timelineWidth={timelineWidth}
               gridStyle={gridStyle}
+              rowGridStyle={rowGridStyle}
               todayOffset={todayOffset}
               displayedRows={displayedRows}
               statuses={taskData.statuses}
@@ -195,7 +198,8 @@ export function ProjectTimeline({
           selectedCount={Object.keys(rowSelection).length}
           onSubmit={submitQuickTask}
         />
-      </section>
+        </section>
+      </div>
       <TimelineDetailSheet
         projectId={projectId}
         projectKey={keyPrefix}

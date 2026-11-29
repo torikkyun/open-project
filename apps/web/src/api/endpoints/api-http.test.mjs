@@ -3,11 +3,15 @@ import { after, before, test } from "node:test";
 import { createServer } from "vite";
 
 let server;
+let originalNodeEnv;
 let tasksApi, notificationsApi, checklistsApi, watchersApi, taskLinksApi, viewsApi;
 const originalFetch = globalThis.fetch;
 const calls = [];
 
 before(async () => {
+  // Guard production bám NODE_ENV; shell CI có thể đặt production nên ép dev.
+  originalNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "development";
   server = await createServer({
     configFile: false,
     server: { middlewareMode: true, hmr: false, ws: false },
@@ -30,6 +34,8 @@ before(async () => {
 after(async () => {
   globalThis.fetch = originalFetch;
   await server?.close();
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
 });
 
 test("task writes send status_id and do not send a status key", async () => {

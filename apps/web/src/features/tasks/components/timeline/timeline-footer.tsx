@@ -16,8 +16,8 @@ export function TimelineFooter({
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs">
-      <div className="min-w-0 shrink-0" style={{ width: "min(52rem, 58%)" }}>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-meta text-muted-foreground">
+      <div className="min-w-0 w-80 shrink-0">
         {tasks.quickCreateOpen ? (
           <form
             className="flex min-w-0 items-center gap-2"

@@ -32,6 +32,23 @@ export const qk = {
       : (["project-filtered-tasks", projectId, filters, window] as const),
   archivedTasks: (projectId: UUID) =>
     ["project-archived-tasks", projectId] as const,
+  // One column of the board: one status, one filter set, one page size. Called
+  // with only the project id to get the invalidation prefix.
+  boardColumn: (
+    projectId: UUID,
+    statusId?: UUID,
+    filters?: { q?: string; unassigned?: boolean; assigneeId?: UUID | null },
+    limit?: number,
+  ) =>
+    statusId === undefined
+      ? (["project-board-column", projectId] as const)
+      : ([
+          "project-board-column",
+          projectId,
+          statusId,
+          filters ?? null,
+          limit ?? null,
+        ] as const),
 
   task: (projectId: UUID, taskId: UUID) =>
     ["task", projectId, taskId] as const,

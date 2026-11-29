@@ -6,12 +6,10 @@ import { ProjectTaskTable } from "../task-table";
 import { SortableTimelineRow } from "./sortable-timeline-row";
 import type { TimelineTableState } from "../../hooks/use-timeline-table";
 import type { Task } from "@/api/types/tasks";
-import type { RefObject } from "react";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { groupTasks } from "../../utils/task";
 
 export function TimelineList({
-  leftColumnRef,
   taskData,
   table,
   tableOrderKey,
@@ -26,7 +24,6 @@ export function TimelineList({
   newTaskRow,
   startTaskBetween,
 }: {
-  leftColumnRef: RefObject<HTMLDivElement | null>;
   taskData: ProjectTasksState;
   table: TimelineTableState["table"];
   tableOrderKey: string;
@@ -42,14 +39,11 @@ export function TimelineList({
   startTaskBetween: (task: Task, nextTask?: Task) => void;
 }) {
   return (
-            <div
-              ref={leftColumnRef}
-              className="flex min-h-0 shrink-0 flex-col"
-              style={{ width: "min(52rem, 58%)" }}
-            >
+            <div className="sticky left-0 z-30 w-80 shrink-0 border-r bg-background">
               <ProjectTaskTable
-                containerClassName="min-h-0 min-w-0 max-w-full flex-1 overflow-auto"
-                className="min-w-[900px]"
+                containerClassName="min-w-0 overflow-visible"
+                className="min-w-0"
+                headerClassName="h-task-row-head"
                 headerRows={headerRows}
                 bodyKey={`${tableOrderKey}-${dragRevision}`}
                 emptyState={

@@ -1,8 +1,8 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   CalendarDays,
   Archive,
+  ChartColumn,
   Columns3,
   List,
   Settings2,
@@ -13,16 +13,7 @@ import {
 import type { UUID } from "@/api/types/common";
 import { useProjects } from "@/services/projects.service";
 import { useAuth } from "@/context/auth-provider";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,11 +26,13 @@ import { ProjectFocus } from "@/features/projects/components/project-focus";
 import { ProjectArchive } from "@/features/tasks/components/project-archive";
 import { ProjectSettings } from "@/features/project-settings/project-settings-page";
 import { ProjectViews } from "@/features/project-views/project-views-page";
+import { ProjectReports } from "@/features/reports/reports-page";
 
 const projectTabs = [
   { value: "timeline", label: "Dòng thời gian", icon: CalendarDays },
   { value: "list", label: "Danh sách", icon: List },
   { value: "board", label: "Bảng", icon: Columns3 },
+  { value: "reports", label: "Báo cáo", icon: ChartColumn },
   { value: "members", label: "Thành viên", icon: UsersRound },
   { value: "archive", label: "Lưu trữ", icon: Archive },
   { value: "settings", label: "Trạng thái và nhãn", icon: Settings2 },
@@ -55,7 +48,7 @@ export function ProjectPage({ projectId }: { projectId: UUID }) {
 
   if (projectsQuery.isPending) {
     return (
-      <main className="flex h-svh items-center justify-center gap-2 text-sm text-muted-foreground">
+      <main className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
         <Spinner />
         Đang tải dự án...
       </main>
@@ -63,7 +56,7 @@ export function ProjectPage({ projectId }: { projectId: UUID }) {
   }
   if (projectsQuery.error) {
     return (
-      <main className="flex h-svh items-center justify-center p-6">
+      <main className="flex h-full items-center justify-center p-6">
         <Alert variant="destructive" className="max-w-md">
           <AlertDescription>{projectsQuery.error.message}</AlertDescription>
         </Alert>
@@ -72,39 +65,30 @@ export function ProjectPage({ projectId }: { projectId: UUID }) {
   }
   if (!project) {
     return (
-      <main className="flex h-svh items-center justify-center p-6 text-sm text-muted-foreground">
+      <main className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
         Không tìm thấy dự án.
       </main>
     );
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-4 overflow-hidden bg-muted/20 p-4 pt-14 sm:p-5 sm:pt-14 md:pt-5">
-      <header className="flex shrink-0 items-start justify-between gap-3 px-1">
+    <main className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-4 sm:p-5">
+      <header className="flex shrink-0 items-start justify-between gap-3">
         <div className="min-w-0">
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbLink render={<Link to="/" />}>
-                  Tổng quan
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="truncate font-medium">
-                  {project.name}
-                </BreadcrumbPage>
-                <Badge variant="outline" className="font-mono">
-                  {project.project_key}
-                </Badge>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-          {project.description && (
-            <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-              {project.description}
-            </p>
-          )}
+          <h1 className="truncate text-lg font-semibold tracking-tightest">
+            {project.name}
+          </h1>
+          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="shrink-0 font-mono text-meta">
+              {project.project_key}
+            </span>
+            {project.description ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{project.description}</span>
+              </>
+            ) : null}
+          </p>
         </div>
         {isOwner && (
           <Button
@@ -122,10 +106,7 @@ export function ProjectPage({ projectId }: { projectId: UUID }) {
       <ProjectFocus projectId={project.id} />
 
       <Tabs defaultValue="list" className="min-h-0 min-w-0 flex-1 gap-2">
-        <TabsList
-          variant="line"
-          className="max-w-full shrink-0 flex-wrap px-1 max-md:h-auto max-md:justify-start"
-        >
+        <TabsList className="h-auto! max-w-full shrink-0 flex-wrap gap-y-0.5 [&>[data-slot=tabs-trigger]]:flex-none">
           {projectTabs.map(({ value, label, icon: Icon }) => (
             <TabsTrigger key={value} value={value}>
               <Icon aria-hidden="true" />
@@ -153,6 +134,12 @@ export function ProjectPage({ projectId }: { projectId: UUID }) {
             )}
             {value === "board" && (
               <ProjectTaskBoard
+                projectId={project.id}
+                projectKey={project.project_key}
+              />
+            )}
+            {value === "reports" && (
+              <ProjectReports
                 projectId={project.id}
                 projectKey={project.project_key}
               />

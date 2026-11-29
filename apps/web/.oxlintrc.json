@@ -13,7 +13,7 @@
       "warn",
       { "allow": ["layout", "spacing", "typography", "color"] }
     ],
-    "shadcn/no-raw-colors": "warn",
+    "shadcn/no-raw-colors": "error",
     "shadcn/no-arbitrary-values": [
       "warn",
       { "allow": ["layout", "transition-[left,top,width,height]"] }
@@ -43,6 +43,7 @@
       "rules": {
         "shadcn/no-restyle": "off",
         "shadcn/no-arbitrary-values": "off",
+        "shadcn/no-inline-styles": "off",
         "shadcn/require-static-classes": "off"
       }
     }

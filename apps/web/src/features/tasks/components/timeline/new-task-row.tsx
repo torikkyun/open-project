@@ -12,9 +12,9 @@ export function TimelineNewTaskRow({
 }) {
   if (!tasks.newTask) return null;
   return (
-    <TableRow className="h-12 bg-muted/40">
-      <TableCell className="sticky left-0 z-20 bg-muted/40" />
-      <TableCell className="sticky left-[3.25rem] z-10 min-w-[24rem] bg-muted/40">
+    <TableRow className="h-task-row bg-muted/40">
+      <TableCell />
+      <TableCell>
         <div className="flex min-w-0 items-center gap-2">
           {tasks.newTask.parentTaskId ? (
             <span className="ml-6 size-6 shrink-0" />
@@ -75,9 +75,6 @@ export function TimelineNewTaskRow({
           </Button>
         </div>
       </TableCell>
-      <TableCell className="bg-muted/40" />
-      <TableCell className="bg-muted/40" />
-      <TableCell className="bg-muted/40" />
     </TableRow>
   );
 }

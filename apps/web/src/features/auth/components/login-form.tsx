@@ -59,7 +59,7 @@ export function LoginForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="border-border/70 shadow-lg shadow-foreground/5">
+      <Card className="border-border/70">
         <CardHeader className="gap-3 pb-5">
           <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <LockKeyhole />

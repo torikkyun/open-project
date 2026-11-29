@@ -32,13 +32,14 @@ export function TaskListFilters({
         onChange={(event) => setSearch(event.target.value)}
         placeholder="Tìm công việc"
         aria-label="Tìm công việc"
-        className="h-7 min-w-44 flex-1 border-transparent bg-transparent px-1.5 text-sm shadow-none hover:border-input focus-visible:border-ring sm:max-w-xs"
+        className="h-7 min-w-44 flex-1 border-transparent bg-transparent px-2 text-sm hover:border-input focus-visible:border-ring sm:max-w-xs"
       />
       <NativeSelect
         value={assigneeFilter}
         onChange={(event) => setAssigneeFilter(event.target.value)}
         aria-label="Lọc theo người thực hiện"
-        className="h-7 w-auto min-w-0 border-transparent bg-transparent text-xs shadow-none"
+        size="sm"
+        className="w-auto min-w-0 [&>select]:border-transparent [&>select]:bg-transparent [&>select]:pl-2 [&>select:hover]:border-input"
       >
         <NativeSelectOption value="all">
           Tất cả người thực hiện
@@ -56,7 +57,8 @@ export function TaskListFilters({
         value={statusFilter}
         onChange={(event) => setStatusFilter(event.target.value)}
         aria-label="Lọc theo trạng thái"
-        className="h-7 w-auto min-w-0 border-transparent bg-transparent text-xs shadow-none"
+        size="sm"
+        className="w-auto min-w-0 [&>select]:border-transparent [&>select]:bg-transparent [&>select]:pl-2 [&>select:hover]:border-input"
       >
         <NativeSelectOption value="all">Tất cả trạng thái</NativeSelectOption>
         {statuses.map((item) => (

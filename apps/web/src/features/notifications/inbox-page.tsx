@@ -26,7 +26,7 @@ export function InboxPage() {
   const mutation = useMarkNotificationsRead(user?.id);
 
   return (
-    <main className="h-svh overflow-auto p-4 pt-14 sm:p-6 md:pt-6">
+    <main className="h-full overflow-auto p-4 sm:p-6">
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>

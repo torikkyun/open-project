@@ -68,8 +68,19 @@ có bảo vệ. Không chia sẻ cache người dùng giữa request.
 
 - Logic thuần: `node --test`, file `*.test.mjs` cạnh file nguồn (search bằng `pnpm test:unit`).
 - Component/hành vi: vitest, file `*.test.tsx` cạnh component (`pnpm test:ui`).
+- Luồng end-to-end: Playwright trong `e2e/`, file `*.spec.ts` (`pnpm test:e2e`). Chạy thật với
+  PostgreSQL test: `playwright.config.ts` dựng uvicorn cổng 8210 trỏ `TEST_DATABASE_URL` và vite dev
+  cổng 3210; `e2e/global-setup.ts` gọi `apps/api/tests/support/e2e_web.py` để migrate, xoá dữ liệu và
+  tạo 3 tài khoản: admin, thành viên dự án và người ngoài dự án (mật khẩu `E2e@12345678`).
+  Một worker, không retries, vì dùng chung DB test; mỗi test tự tạo dự án riêng theo mã `OPA`…`OPX`.
+- Phạm vi e2e là luồng nhạy cảm: phiên đăng nhập/refresh, mời và đặt lại mật khẩu, quyền admin và
+  quyền theo dự án, xoá dữ liệu (bình luận, nhãn, trạng thái, tài khoản), secret webhook và API
+  token, bình luận/nhắc tên/thông báo, checklist/liên kết/theo dõi/tệp đính kèm, và persistence của
+  công việc sau reload. Giao diện thuần trang trí (báo cáo, hình học timeline) nằm ngoài phạm vi e2e.
+- Mời tài khoản lấy `reset_url` từ hộp thoại admin nên không cần SMTP; `SMTP_HOST` rỗng trong e2e.
 - `vitest.config.ts` ép `NODE_ENV=development`: bản React production không có `act`, Testing
-  Library sẽ lỗi nếu shell đặt `NODE_ENV=production`.
+  Library sẽ lỗi nếu shell đặt `NODE_ENV=production`. Test node và e2e cũng ép
+  `NODE_ENV=development` vì guard production của `api/client.ts` đọc cờ này.
 
 ## Giao diện
 

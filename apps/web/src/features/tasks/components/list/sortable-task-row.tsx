@@ -33,7 +33,7 @@ export function SortableTaskRow({
   return (
     <TableRow
       ref={ref}
-      className="group/task-row h-12 data-[dragging=true]:opacity-40 data-[dragged-group=true]:invisible data-[hidden-child=true]:hidden"
+      className="group/task-row h-12 data-[dragged-group=true]:invisible data-[hidden-child=true]:hidden"
       data-dragging={isDragging}
       data-dragged-group={draggedGroup}
       data-hidden-child={hiddenChild}

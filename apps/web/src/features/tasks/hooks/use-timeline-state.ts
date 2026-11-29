@@ -27,7 +27,6 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
   const [detailTaskId, setDetailTaskId] = useState<UUID | null>(null);
   const [dragRevision, setDragRevision] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const leftColumnRef = useRef<HTMLDivElement>(null);
 
   const taskData = useProjectTasks(projectId);
   const { tasks } = taskData;
@@ -97,42 +96,47 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     backgroundSize: `${dayWidth * 7}px 100%`,
     backgroundPositionX: `${Math.max(0, firstWeekOffset) * dayWidth}px`,
   };
+  // Cột cuối tuần vẽ bằng nền lặp 7 ngày thay vì một phần tử cho mỗi ngày: ít
+  // node hơn nhiều nên mỗi khung hình lăn chuột chỉ phải tô vài dải nền.
+  const firstWeekendOffset = timeline.days.findIndex(
+    (day) => day.getUTCDay() === 6,
+  );
+  const weekendTint = "color-mix(in oklab, var(--muted) 40%, transparent)";
+  const rowGridStyle =
+    firstWeekendOffset < 0
+      ? gridStyle
+      : {
+          backgroundImage: `${gridStyle.backgroundImage}, repeating-linear-gradient(to right, ${weekendTint} 0, ${weekendTint} ${dayWidth * 2}px, transparent ${dayWidth * 2}px, transparent ${dayWidth * 7}px)`,
+          backgroundSize: `${dayWidth * 7}px 100%, ${dayWidth * 7}px 100%`,
+          backgroundPositionX: `${Math.max(0, firstWeekOffset) * dayWidth}px, ${firstWeekendOffset * dayWidth}px`,
+        };
   const keyPrefix = projectKeyPrefix(projectKey);
   const todayOffset = Math.floor(
     (timeline.today.getTime() - timeline.first.getTime()) / DAY_MS,
   );
 
   function scrollToToday() {
-    scrollRef.current
-      ?.querySelector<HTMLElement>('[data-slot="table-container"]')
-      ?.scrollTo({
-        left: Math.max(0, todayOffset * dayWidth),
-        behavior: "smooth",
-      });
+    scrollRef.current?.scrollTo({
+      left: Math.max(0, todayOffset * dayWidth),
+      behavior: "smooth",
+    });
   }
 
-  // Hai bảng là hai vùng cuộn riêng nên phải đồng bộ cuộn dọc để hàng không
-  // lệch nhau; gộp vào một vùng cuộn chung sẽ bỏ được đoạn này.
+  // Lần đầu mở timeline: đặt "hôm nay" vào khung nhìn thay vì bắt đầu ở ngày
+  // sớm nhất của dự án.
+  const scrolledToToday = useRef(false);
   useEffect(() => {
-    const left = leftColumnRef.current?.querySelector<HTMLElement>(
-      '[data-slot="table-container"]',
-    );
-    const right = scrollRef.current?.querySelector<HTMLElement>(
-      '[data-slot="table-container"]',
-    );
-    if (!left || !right) return;
-    const follow = (source: HTMLElement, target: HTMLElement) => () => {
-      target.scrollTop = source.scrollTop;
-    };
-    const fromLeft = follow(left, right);
-    const fromRight = follow(right, left);
-    left.addEventListener("scroll", fromLeft);
-    right.addEventListener("scroll", fromRight);
-    return () => {
-      left.removeEventListener("scroll", fromLeft);
-      right.removeEventListener("scroll", fromRight);
-    };
-  }, [taskData.isPending]);
+    if (scrolledToToday.current) return;
+    const container = scrollRef.current;
+    if (!container) return;
+    requestAnimationFrame(() => {
+      container.scrollLeft = Math.max(
+        0,
+        todayOffset * dayWidth - dayWidth * 6,
+      );
+      scrolledToToday.current = true;
+    });
+  }, [todayOffset, dayWidth]);
 
   function toggleAllTasks() {
     if (allTasksCollapsed) {
@@ -253,7 +257,6 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     dragRevision,
     setDragRevision,
     scrollRef,
-    leftColumnRef,
     taskData,
     tasks,
     taskGroups,
@@ -265,6 +268,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     dayWidth,
     timelineWidth,
     gridStyle,
+    rowGridStyle,
     keyPrefix,
     todayOffset,
     scrollToToday,

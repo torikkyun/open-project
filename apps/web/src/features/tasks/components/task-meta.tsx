@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import type { CSSProperties } from "react";
 import {
   Check,
   Flame,
@@ -77,7 +78,11 @@ export function TaskStatusMenu({
           />
         }
       >
-        <span className="size-3 rounded-full" style={{ backgroundColor: active?.color }} aria-hidden="true" />
+        <span
+          className="size-3 rounded-full bg-(--status-color)"
+          style={{ "--status-color": active?.color } as CSSProperties}
+          aria-hidden="true"
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44">
         <DropdownMenuGroup>
@@ -87,7 +92,11 @@ export function TaskStatusMenu({
                 key={item.id}
                 onClick={() => onChange(item.id)}
               >
-                <span className="size-3 rounded-full" style={{ backgroundColor: item.color }} aria-hidden="true" />
+                <span
+                  className="size-3 rounded-full bg-(--status-color)"
+                  style={{ "--status-color": item.color } as CSSProperties}
+                  aria-hidden="true"
+                />
                 {item.name}
                 {status === item.id && (
                   <Check className="ml-auto" aria-hidden="true" />
@@ -184,7 +193,7 @@ export function TaskAssigneeCell({
       <ComboboxInput
         aria-label={`Người thực hiện ${task.title}`}
         placeholder="Chưa phân công"
-        className="w-44 border-transparent bg-transparent shadow-none hover:border-input"
+        className="w-44 border-transparent bg-transparent hover:border-input"
         showClear
       >
         <InputGroupAddon align="inline-start">
@@ -233,7 +242,7 @@ export function TaskDueDateCell({
       aria-label={`Hạn chót ${task.title}`}
       title={overdue ? "Đã quá hạn" : undefined}
       className={cn(
-        "h-8 w-32 border-transparent bg-transparent px-1.5 text-xs shadow-none hover:border-input focus-visible:border-ring",
+        "h-8 w-32 border-transparent bg-transparent px-1.5 text-xs hover:border-input focus-visible:border-ring",
         overdue && "text-warning",
       )}
       onChange={(event) => onChange(dateValue(event.target.value))}

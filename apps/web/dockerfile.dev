@@ -1,4 +1,5 @@
-FROM node:20-slim
+# TanStack Start/Vite yêu cầu Node >= 22.12 (Node 20 đã EOL).
+FROM node:22-slim
 
 WORKDIR /app
 

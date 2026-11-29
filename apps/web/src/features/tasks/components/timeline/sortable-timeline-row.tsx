@@ -30,10 +30,12 @@ export function SortableTimelineRow({
     disabled,
   });
 
+  // Hai bảng dùng chung một scroller nên chiều cao hàng phải khớp TimelineTrack
+  // (hàng 49px, header 41px); lệch 1px mỗi hàng sẽ dồn thành lệch cả cột.
   return (
     <TableRow
       ref={ref}
-      className="group/task-row h-12 data-[dragging=true]:opacity-40 data-[dragged-group=true]:invisible data-[hidden-child=true]:hidden"
+      className="group/task-row h-task-row data-[dragged-group=true]:invisible data-[hidden-child=true]:hidden"
       data-dragging={isDragging}
       data-dragged-group={draggedGroup}
       data-hidden-child={hiddenChild}

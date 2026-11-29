@@ -128,7 +128,8 @@ export function ApiTokensCard() {
             ))}
           </ItemGroup>
         ) : (
-          <Empty className="border border-dashed py-6">
+          <div className="rounded-xl border border-dashed">
+            <Empty className="py-6">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <KeyRound aria-hidden="true" />
@@ -138,7 +139,8 @@ export function ApiTokensCard() {
                 Tạo token đầu tiên để kết nối công cụ bên ngoài.
               </EmptyDescription>
             </EmptyHeader>
-          </Empty>
+            </Empty>
+          </div>
         )}
 
         {deleteMutation.error && (

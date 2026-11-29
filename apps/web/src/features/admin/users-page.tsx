@@ -142,7 +142,7 @@ export function UsersPage() {
   }
 
   return (
-    <main className="flex h-svh min-h-0 flex-col gap-2 overflow-hidden bg-muted/20 p-4 pt-14 sm:p-6 md:pt-6">
+    <main className="flex h-full min-h-0 flex-col gap-2 overflow-hidden p-4 sm:p-6">
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold">Quản lý tài khoản</h1>

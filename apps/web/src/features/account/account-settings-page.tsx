@@ -9,7 +9,7 @@ export function SettingsPage() {
   if (!user) return null;
 
   return (
-    <main className="min-h-svh bg-muted/20 p-4 pt-14 sm:p-6 md:pt-6">
+    <main className="h-full overflow-auto p-4 sm:p-6">
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <div className="shrink-0">
           <h1 className="text-xl font-semibold">Cài đặt</h1>

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 export function MyTasksPage() {
   const query = useMyTasks();
   return (
-    <main className="h-svh overflow-auto p-4 pt-14 sm:p-6 md:pt-6">
+    <main className="h-full overflow-auto p-4 sm:p-6">
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
         <h1 className="text-2xl font-semibold">Việc của tôi</h1>
         {query.isPending ? (

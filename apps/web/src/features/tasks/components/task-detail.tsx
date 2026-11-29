@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { X } from "lucide-react";
 
 import type { TaskPriority, UUID } from "@/api/types/common";
 import type { Task, TaskUpdate } from "@/api/types/tasks";
@@ -19,9 +20,7 @@ import {
 } from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
 import {
-  SheetDescription,
   SheetHeader,
-  SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useProjectStatuses } from "@/services/statuses.service";
@@ -43,6 +42,7 @@ export function TaskDetail({
   membersById,
   updateTask,
   error,
+  onClose,
 }: {
   projectId: UUID;
   projectKey: string;
@@ -52,6 +52,7 @@ export function TaskDetail({
   membersById: Map<UUID, User>;
   updateTask: (taskId: UUID, changes: TaskUpdate) => void;
   error?: Error | null;
+  onClose?: () => void;
 }) {
   const statusesQuery = useProjectStatuses(projectId);
   const [title, setTitle] = useState(task.title);
@@ -63,16 +64,34 @@ export function TaskDetail({
 
   return (
     <>
-      <SheetHeader className="gap-3 border-b">
-        <SheetTitle className="font-mono text-primary">{key}</SheetTitle>
-        <SheetDescription className="sr-only">
-          Chi tiết công việc {key}
-        </SheetDescription>
+      <div className="border-b">
+        <SheetHeader className="gap-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-heading text-base font-medium text-foreground font-mono text-primary">
+              {key}
+            </h2>
+            <p className="sr-only text-sm text-muted-foreground">
+              Chi tiết công việc {key}
+            </p>
+          </div>
+          {onClose ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Đóng chi tiết"
+              onClick={onClose}
+            >
+              <X />
+            </Button>
+          ) : null}
+        </div>
         <Input
           value={title}
           aria-label={`Tiêu đề ${key}`}
           maxLength={200}
-          className="h-8 border-transparent bg-transparent px-1 text-base font-medium shadow-none hover:border-input focus-visible:border-ring"
+          className="h-8 border-transparent bg-transparent px-1 text-base font-medium hover:border-input focus-visible:border-ring"
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur();
@@ -95,7 +114,8 @@ export function TaskDetail({
             Công việc cha: {prefix}-{parentTask.task_number} {parentTask.title}
           </p>
         )}
-      </SheetHeader>
+        </SheetHeader>
+      </div>
 
       <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         {error && (

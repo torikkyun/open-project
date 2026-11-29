@@ -10,7 +10,7 @@ export const scaleOptions: {
   label: string;
   dayWidth: number;
 }[] = [
-  { value: "weeks", label: "Tuần", dayWidth: 40 },
+  { value: "weeks", label: "Tuần", dayWidth: 32 },
   { value: "months", label: "Tháng", dayWidth: 18 },
   { value: "quarters", label: "Quý", dayWidth: 7 },
 ];
@@ -142,7 +142,7 @@ export function dateText(date: Date) {
 }
 
 export function barClass(category: ProjectStatus["category"] | undefined) {
-  if (category === "started") return "bg-primary";
-  if (category === "completed") return "bg-primary/40";
-  return "bg-muted-foreground/40";
+  if (category === "started") return "bg-primary ring-primary/30";
+  if (category === "completed") return "bg-primary/25 ring-primary/20";
+  return "bg-muted-foreground/25 ring-muted-foreground/20";
 }

@@ -11,26 +11,26 @@ type Timeline = ReturnType<typeof getTimelineDays>;
 type Segment = ReturnType<typeof monthSegments>[number];
 
 export function TimelineTrack({
-  scrollRef,
   timeline,
   segments,
   scale,
   dayWidth,
   timelineWidth,
   gridStyle,
+  rowGridStyle,
   todayOffset,
   displayedRows,
   statuses,
   newTask,
   newTaskBarRow,
 }: {
-  scrollRef: React.RefObject<HTMLDivElement | null>;
   timeline: Timeline;
   segments: Segment[];
   scale: TimelineScale;
   dayWidth: number;
   timelineWidth: number;
   gridStyle: CSSProperties;
+  rowGridStyle: CSSProperties;
   todayOffset: number;
   displayedRows: Task[];
   statuses: ProjectStatus[];
@@ -38,23 +38,25 @@ export function TimelineTrack({
   newTaskBarRow: ReactNode;
 }) {
   return (
-            <div
-              ref={scrollRef}
-              className="flex min-h-0 min-w-0 flex-1 flex-col border-l"
-            >
+            <div className="shrink-0 grow" style={{ width: timelineWidth }}>
               <Table
-                containerClassName="min-h-0 flex-1 overflow-auto"
-                className="w-max min-w-full table-fixed border-collapse"
+                containerClassName="overflow-visible"
+                className="w-full table-fixed border-collapse"
               >
                 <colgroup>
                   <col style={{ width: timelineWidth }} />
                 </colgroup>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="sticky top-0 z-10 h-10 bg-background p-0">
+                    <TableHead className="sticky top-0 z-20 h-task-row-head bg-background p-0">
                       <div
-                        className="relative min-h-10"
-                        style={{ width: timelineWidth, ...gridStyle }}
+                        className="relative min-h-10 h-full"
+                        style={{
+                          width: timelineWidth,
+                          backgroundImage: gridStyle.backgroundImage,
+                          backgroundSize: gridStyle.backgroundSize,
+                          backgroundPositionX: gridStyle.backgroundPositionX,
+                        }}
                       >
                         <div
                           className="grid h-5"
@@ -65,7 +67,7 @@ export function TimelineTrack({
                           {segments.map((segment) => (
                             <div
                               key={segment.key}
-                              className="truncate border-r border-b bg-muted/40 px-2 text-xs font-medium text-muted-foreground"
+                              className="truncate border-r border-l border-border/30 px-1.5 text-meta text-muted-foreground first:border-l-0"
                               style={{ gridColumn: `span ${segment.count}` }}
                             >
                               {segment.label}
@@ -73,7 +75,7 @@ export function TimelineTrack({
                           ))}
                         </div>
                         <div
-                          className="grid h-5"
+                          className="grid h-5 border-t border-border/30"
                           style={{
                             gridTemplateColumns: `repeat(${timeline.days.length}, ${dayWidth}px)`,
                           }}
@@ -81,34 +83,27 @@ export function TimelineTrack({
                           {timeline.days.map((day) => {
                             const isToday =
                               day.getTime() === timeline.today.getTime();
+                            const weekend =
+                              day.getUTCDay() === 0 || day.getUTCDay() === 6;
                             const label = dayLabel(day, scale);
                             return (
                               <div
                                 key={day.toISOString()}
-                                className="flex flex-col items-center justify-center text-xs"
+                                className={cn(
+                                  "flex items-center justify-center border-l border-border/20 text-meta tabular-nums first:border-l-0",
+                                  isToday
+                                    ? "font-semibold text-primary"
+                                    : weekend
+                                      ? "bg-muted/40 text-muted-foreground/70"
+                                      : "text-muted-foreground",
+                                )}
                                 title={dateText(day)}
                               >
-                                {isToday ? (
-                                  <span className="flex size-5 items-center justify-center rounded-sm bg-primary font-medium text-primary-foreground">
-                                    {label ?? day.getUTCDate()}
-                                  </span>
-                                ) : (
-                                  <span className="text-muted-foreground">
-                                    {label}
-                                  </span>
-                                )}
+                                {label}
                               </div>
                             );
                           })}
                         </div>
-                        {todayOffset >= 0 &&
-                          todayOffset < timeline.days.length && (
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute bottom-0 z-10 size-0 -translate-x-1/2 border-x-4 border-t-4 border-x-transparent border-t-primary"
-                              style={{ left: (todayOffset + 0.5) * dayWidth }}
-                            />
-                          )}
                       </div>
                     </TableHead>
                   </TableRow>
@@ -142,15 +137,25 @@ export function TimelineTrack({
                               dayWidth,
                           )
                         : 0;
+                    const category = statuses.find(
+                      (status) => status.id === task.status_id,
+                    )?.category;
+                    const labelInside = barWidth >= 200;
 
                     return (
                       <Fragment key={task.id}>
                         {newTask?.insertBeforeTaskId === task.id &&
                           newTaskBarRow}
-                        <TableRow>
+                        <TableRow className="h-task-row">
                           <TableCell
                             className="relative px-0 py-2"
-                            style={{ width: timelineWidth, ...gridStyle }}
+                            style={{
+                              width: timelineWidth,
+                              backgroundImage: rowGridStyle.backgroundImage,
+                              backgroundSize: rowGridStyle.backgroundSize,
+                              backgroundPositionX:
+                                rowGridStyle.backgroundPositionX,
+                            }}
                           >
                             <div
                               className="relative h-8"
@@ -160,7 +165,7 @@ export function TimelineTrack({
                                 todayOffset < timeline.days.length && (
                                   <span
                                     aria-hidden="true"
-                                    className="absolute -inset-y-2 w-px bg-primary"
+                                    className="absolute -inset-y-2 z-10 w-px bg-primary/35"
                                     style={{
                                       left: (todayOffset + 0.5) * dayWidth,
                                     }}
@@ -173,16 +178,36 @@ export function TimelineTrack({
                                 clippedDue &&
                                 clippedDue >= timeline.first &&
                                 clippedStart < timeline.end && (
-                                  <span
-                                    role="img"
-                                    aria-label={`${task.title}: ${dateText(start)} - ${dateText(due)}`}
-                                    title={`${dateText(start)} - ${dateText(due)}`}
-                                    className={cn(
-                                      "absolute top-1/2 h-5 -translate-y-1/2 rounded-sm ring-1 ring-foreground/10 ring-inset",
-                                      barClass(statuses.find((status) => status.id === task.status_id)?.category),
-                                    )}
-                                    style={{ left: barLeft, width: barWidth }}
-                                  />
+                                  <>
+                                    <span
+                                      role="img"
+                                      aria-label={`${task.title}: ${dateText(start)} - ${dateText(due)}`}
+                                      title={`${dateText(start)} - ${dateText(due)}`}
+                                      className={cn(
+                                        "absolute top-1/2 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md px-2 text-meta font-medium shadow-card ring-1",
+                                        category === "started"
+                                          ? "text-primary-foreground"
+                                          : "text-foreground/75",
+                                        barClass(category),
+                                      )}
+                                      style={{ left: barLeft, width: barWidth }}
+                                    >
+                                      {labelInside ? (
+                                        <span className="truncate">
+                                          {task.title}
+                                        </span>
+                                      ) : null}
+                                    </span>
+                                    {!labelInside ? (
+                                      <span
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute top-1/2 max-w-56 -translate-y-1/2 truncate text-meta text-foreground/65"
+                                        style={{ left: barLeft + barWidth + 8 }}
+                                      >
+                                        {task.title}
+                                      </span>
+                                    ) : null}
+                                  </>
                                 )}
                             </div>
                           </TableCell>
@@ -202,7 +227,12 @@ export function TimelineTrack({
                       <TableCell className="p-0">
                         <div
                           className="h-16"
-                          style={{ width: timelineWidth, ...gridStyle }}
+                          style={{
+                            width: timelineWidth,
+                            backgroundImage: gridStyle.backgroundImage,
+                            backgroundSize: gridStyle.backgroundSize,
+                            backgroundPositionX: gridStyle.backgroundPositionX,
+                          }}
                         />
                       </TableCell>
                     </TableRow>

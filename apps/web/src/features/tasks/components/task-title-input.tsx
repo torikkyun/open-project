@@ -18,7 +18,7 @@ export function TaskTitleInput({
     <Input
       value={draft ?? task.title}
       aria-label={`Tiêu đề ${task.title}`}
-      className="h-7 min-w-0 flex-1 truncate border-transparent bg-transparent px-1 text-sm shadow-none hover:border-input focus-visible:border-ring"
+      className="h-7 min-w-0 flex-1 truncate border-transparent bg-transparent px-1 text-sm hover:border-input focus-visible:border-ring"
       onChange={(event) => setDraft(event.target.value)}
       onKeyDown={(event) => {
         if (event.key === "Enter") event.currentTarget.blur();

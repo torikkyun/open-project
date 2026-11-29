@@ -32,6 +32,8 @@ archive.zip
 .codspeed
 
 node_modules
+playwright-report
+test-results
 
 .eslintcache
 

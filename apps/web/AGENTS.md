@@ -3,6 +3,11 @@
 - Chạy trong `apps/web`: `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm typecheck`.
 - Test logic thuần (node): `pnpm test:unit`.
 - Test giao diện và ui-sdk (vitest): `pnpm test:ui`.
+- Test e2e (Playwright + API/DB thật): `pnpm test:e2e`; lần đầu chạy
+  `pnpm exec playwright install chromium`. Cần PostgreSQL test đang chạy
+  (`docker compose -f docker/compose.test.yml up -d`, root). Test tự dựng uvicorn cổng 8210
+  trên database test và vite dev cổng 3210, seed qua `apps/api/tests/support/e2e_web.py`
+  (admin, member, outsider). Không bật retries vì DB test chỉ reset một lần mỗi lượt.
 - Backend dev: từ root chạy `make docker-dev`.
 
 # Tooling
@@ -42,7 +47,7 @@
 
 # Definition of done
 
-1. `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:unit`, `pnpm test:ui` pass.
+1. `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:unit`, `pnpm test:ui`, `pnpm test:e2e` pass.
 2. Test hành vi thay đổi và kiểm tra bàn phím, focus, giao diện mobile khi phù hợp.
 3. API và quyền khớp `docs/api-contract.md`; không phá luồng hiện có.
 4. Cập nhật tài liệu khi kiến trúc hoặc design token thay đổi.

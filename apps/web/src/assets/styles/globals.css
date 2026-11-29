@@ -51,6 +51,33 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Bậc chữ nhỏ cho nhãn phụ và số đếm; giữ đúng cỡ đang dùng. */
+  --text-meta: 0.6875rem;
+  --text-compact: 0.8125rem;
+  --tracking-tightest: -0.015em;
+  --tracking-caps: 0.08em;
+  /* Bề mặt nổi: viền sáng nhẹ, bóng panel và bóng nhấc khi hover. */
+  --shadow-card: 0 1px 2px rgb(16 16 20 / 0.04);
+  --shadow-surface: 0 1px 2px rgb(16 16 20 / 0.04),
+    0 18px 40px -32px rgb(16 16 20 / 0.35);
+  --shadow-lift: 0 6px 18px -12px rgb(16 16 20 / 0.3);
+}
+
+/* Số đo cố định theo DESIGN.md: hàng công việc 49px, header 41px, cột trái 320px. */
+@utility h-task-row {
+  height: 49px;
+}
+
+@utility h-task-row-head {
+  height: 41px;
+}
+
+@utility pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+@utility pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
 :root {
@@ -126,6 +153,11 @@
   --sidebar-ring: oklch(0.68 0.16 276);
 }
 
+/* TableRow không nhận className hiệu ứng; dnd-kit đánh dấu dòng đang kéo. */
+tr[data-dragging="true"] {
+  opacity: 0.4;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -135,5 +167,30 @@
   }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+  /* Chạm không còn double-tap zoom nên click phản hồi ngay. */
+  a,
+  button,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+  /* Nhãn của control không bị chọn khi giữ lâu; nội dung vẫn chọn được. */
+  button,
+  [role="button"],
+  [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* iOS phóng to trang khi focus input dưới 16px; nâng cỡ chữ thay vì cấm zoom. */
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 }

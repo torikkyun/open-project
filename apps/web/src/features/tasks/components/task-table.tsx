@@ -3,7 +3,6 @@ import { cn } from "cn";
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,

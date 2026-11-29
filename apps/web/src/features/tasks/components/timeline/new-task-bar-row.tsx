@@ -10,10 +10,15 @@ export function NewTaskBarRow({
   gridStyle: CSSProperties;
 }) {
   return (
-    <TableRow className="bg-muted/40">
+    <TableRow className="h-task-row bg-muted/40">
       <TableCell
         className="relative px-0 py-2"
-        style={{ width: timelineWidth, ...gridStyle }}
+        style={{
+          width: timelineWidth,
+          backgroundImage: gridStyle.backgroundImage,
+          backgroundSize: gridStyle.backgroundSize,
+          backgroundPositionX: gridStyle.backgroundPositionX,
+        }}
       >
         <div className="relative h-8" style={{ width: timelineWidth }} />
       </TableCell>

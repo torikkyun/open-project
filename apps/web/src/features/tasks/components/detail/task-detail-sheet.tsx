@@ -4,6 +4,7 @@ import type { User } from "@/api/types/users";
 import {
   Sheet,
   SheetContent,
+  SheetTitle,
 } from "@/components/ui/sheet";
 import { TaskDetail } from "../task-detail";
 
@@ -40,17 +41,20 @@ export function TaskDetailSheet({
         className="w-full gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
       >
         {task && (
-          <TaskDetail
-            key={task.id}
-            projectId={projectId}
-            projectKey={projectKey}
-            task={task}
-            parentTask={parentTask}
-            members={members}
-            membersById={membersById}
-            updateTask={updateTask}
-            error={error}
-          />
+          <>
+            <SheetTitle className="sr-only">{task.title}</SheetTitle>
+            <TaskDetail
+              key={task.id}
+              projectId={projectId}
+              projectKey={projectKey}
+              task={task}
+              parentTask={parentTask}
+              members={members}
+              membersById={membersById}
+              updateTask={updateTask}
+              error={error}
+            />
+          </>
         )}
       </SheetContent>
     </Sheet>

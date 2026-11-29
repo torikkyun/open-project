@@ -101,6 +101,7 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
                 />
                 <TaskTitleInput task={task} updateTask={c.updateTask} />
                 {depth === 0 && (
+                  <span className="opacity-0 transition-opacity group-hover/task-row:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">
                   <Button
                     type="button"
                     variant="ghost"
@@ -108,7 +109,7 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
                     disabled={c.newTask !== null || c.quickCreateOpen}
                     aria-label={`Tạo công việc con cho ${task.title}`}
                     title="Tạo công việc con"
-                    className="shrink-0 opacity-0 transition-opacity group-hover/task-row:opacity-100 focus-visible:opacity-100"
+                    className="shrink-0"
                     onClick={() =>
                       c.setNewTask({
                         parentTaskId: task.id,
@@ -123,6 +124,7 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
                   >
                     <Plus />
                   </Button>
+                  </span>
                 )}
               </div>
             );

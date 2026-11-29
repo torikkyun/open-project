@@ -3,11 +3,7 @@ import { Bell, ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 
 import { assetUrl } from "@/api/client";
 import type { User } from "@/api/types/users";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SidebarMenuButton, useSidebar } from "@/components/ui/sidebar";
 
 export function AccountMenu({
   user,
@@ -25,6 +20,7 @@ export function AccountMenu({
   onAccountClick,
   onInboxClick,
   onAvatarUpload,
+  avatarUploading,
 }: {
   user: User;
   logout: () => void;
@@ -33,7 +29,6 @@ export function AccountMenu({
   onAvatarUpload: (file: File) => void;
   avatarUploading: boolean;
 }) {
-  const { isMobile } = useSidebar();
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -52,10 +47,10 @@ export function AccountMenu({
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <SidebarMenuButton
-              size="default"
-              tooltip="Tài khoản"
-              className="group-data-[collapsible=icon]:justify-center data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+            <button
+              type="button"
+              aria-label="Tài khoản"
+              className="flex w-full items-center gap-2 rounded-lg bg-background/70 p-1.5 text-left ring-1 ring-border/50 transition-colors duration-150 hover:bg-background data-[state=open]:bg-background"
             />
           }
         >
@@ -67,19 +62,20 @@ export function AccountMenu({
               {user.full_name.slice(0, 2).toUpperCase()}
             </AvatarFallback>
           </Avatar>
-          <span className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-medium">{user.full_name}</span>
-            <span className="truncate text-xs text-muted-foreground">
+          <span className="grid min-w-0 flex-1 text-left leading-tight">
+            <span className="truncate text-compact font-medium">
+              {user.full_name}
+            </span>
+            <span className="truncate text-meta text-muted-foreground">
               {user.email}
             </span>
           </span>
-          <ChevronsUpDown className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
+          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
+          {avatarUploading ? (
+            <span className="sr-only">Đang tải ảnh đại diện...</span>
+          ) : null}
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          side={isMobile ? "top" : "right"}
-          align="start"
-          className="w-56"
-        >
+        <DropdownMenuContent side="top" align="start" className="w-56">
           <DropdownMenuGroup>
             <DropdownMenuLabel className="font-normal">
               <div className="flex items-center gap-2">
@@ -107,6 +103,10 @@ export function AccountMenu({
             <DropdownMenuItem onClick={onInboxClick}>
               <Bell />
               Thông báo
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => avatarInputRef.current?.click()}>
+              <UserRound />
+              Đổi ảnh đại diện
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout}>

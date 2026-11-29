@@ -110,7 +110,7 @@ export function ProjectTaskList({
         handleTaskDrop(source.id, source.index);
       }}
     >
-      <section className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col gap-2 overflow-hidden rounded-lg border bg-background p-2">
+      <section className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col gap-2 overflow-hidden p-1.5">
         <TaskListFilters
           search={search}
           setSearch={setSearch}

@@ -31,7 +31,7 @@ function ResetShell({
   return (
     <main className="flex min-h-svh items-center justify-center bg-muted/30 p-5 sm:p-10">
       <div className="w-full max-w-md">
-        <Card className="border-border/70 shadow-lg shadow-foreground/5">
+        <Card className="border-border/70">
           <CardHeader className="gap-3 pb-5">
             <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <KeyRound />
