@@ -98,9 +98,11 @@ export async function acceptInvite(
 
 export async function addMember(page: Page, memberName: string) {
   await page.getByRole("tab", { name: "Thành viên" }).click();
-  const picker = page.getByLabel("Thêm thành viên vào dự án");
-  await picker.click();
-  await picker.fill(memberName);
+  await page
+    .getByRole("combobox", { name: "Thêm thành viên vào dự án" })
+    .click();
+  const search = page.getByLabel("Tìm thành viên");
+  await search.fill(memberName);
   await page.getByRole("option", { name: new RegExp(memberName) }).click();
   await expect(
     page.getByRole("listitem").filter({ hasText: memberName }),

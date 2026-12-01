@@ -13,6 +13,7 @@ import {
 import type { TaskListContext } from "../task-list-types";
 import { TaskTitleInput } from "../task-title-input";
 import { columnHelper } from "../task-table-features";
+import { taskCodeFor } from "@/utils/task-code";
 
 export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
   return columnHelper.columns([
@@ -62,7 +63,7 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
             return (
               <div className="flex min-w-0 items-center gap-1.5">
                 {depth ? (
-                  <span className="ml-5 size-5 shrink-0" />
+                  <span className="ml-6 size-6 shrink-0" />
                 ) : hasChildren ? (
                   <Button
                     type="button"
@@ -87,7 +88,7 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
                     />
                   </Button>
                 ) : (
-                  <span className="size-5 shrink-0" />
+                  <span className="size-6 shrink-0" />
                 )}
                 <TaskStatusMenu
                   status={task.status_id}
@@ -96,8 +97,13 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
                   onChange={(status_id) => c.updateTask(task.id, { status_id })}
                 />
                 <TaskKeyButton
-                  label={`${c.shortProjectKey.toUpperCase()}-${task.task_number}`}
+                  label={taskCodeFor(
+                    c.taskCodes,
+                    task,
+                    c.shortProjectKey,
+                  )}
                   onOpen={() => c.openTaskDetail(task.id)}
+                  className="min-w-14 text-left"
                 />
                 <TaskTitleInput task={task} updateTask={c.updateTask} />
                 {depth === 0 && (
@@ -155,8 +161,6 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
               <TaskAssigneeCell
                 task={row.original}
                 members={c.members}
-                membersById={c.membersById}
-                memberItems={c.memberItems}
                 onChange={(assigneeId) =>
                   c.updateTask(row.original.id, { assignee_id: assigneeId })
                 }

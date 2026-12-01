@@ -109,6 +109,43 @@ async def _validate_parent(
     return parent
 
 
+async def _complete_active_children(
+    session: AsyncSession,
+    task: Task,
+    new_status: ProjectStatus,
+    actor_id: UUID,
+) -> None:
+    """Đưa công việc con đang hoạt động sang trạng thái hoàn thành của cha."""
+    children = await session.scalars(
+        select(Task).where(
+            Task.parent_task_id == task.id,
+            Task.archived_at.is_(None),
+        )
+    )
+    for child in children:
+        if child.status_id == new_status.id:
+            continue
+        old_status = child.status_ref
+        child.status_id = new_status.id
+        child.status_ref = new_status
+        event = await record_event(
+            session,
+            child,
+            actor_id,
+            "status_changed",
+            change_payload(old=old_status.key, new=new_status.key),
+        )
+        for watcher_id in await watcher_ids(session, child.id):
+            await create_notification(
+                session,
+                user_id=watcher_id,
+                task=child,
+                actor_id=actor_id,
+                kind="status_changed",
+                event_id=event.id,
+            )
+
+
 async def create_task(
     session: AsyncSession,
     project_id: UUID,
@@ -119,11 +156,12 @@ async def create_task(
     github_issue_url: str | None = None,
 ) -> Task:
     parent = await _validate_parent(session, project_id, body)
-    status_record = (
-        await resolve_status(session, project_id, body.status_id)
-        if body.status_id is not None
-        else await _default_status(session, project_id)
-    )
+    if parent is not None and parent.status_ref.category == "completed":
+        status_record = parent.status_ref
+    elif body.status_id is not None:
+        status_record = await resolve_status(session, project_id, body.status_id)
+    else:
+        status_record = await _default_status(session, project_id)
     labels = await resolve_labels(session, project_id, body.label_ids)
     if body.assignee_id is not None:
         await require_project_user(session, project_id, body.assignee_id)
@@ -348,6 +386,15 @@ async def update_task_fields(
     if "label_ids" in changes:
         task.labels = new_labels
         await session.flush()
+
+    # Cha chuyển sang hoàn thành thì các việc con đang hoạt động cũng hoàn thành.
+    if (
+        new_status is not None
+        and old_status is not None
+        and old_status.id != new_status.id
+        and new_status.category == "completed"
+    ):
+        await _complete_active_children(session, task, new_status, actor)
 
     await ensure_watchers(
         session,

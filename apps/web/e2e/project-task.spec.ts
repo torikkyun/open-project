@@ -17,10 +17,10 @@ test("tạo dự án, tạo công việc, đổi trạng thái và ưu tiên; d�
   await createTask(page, "Việc E2E");
 
   const sheet = await openTaskDetail(page, taskKey("OPA"));
-  await sheet
-    .locator("#task-detail-status")
-    .selectOption({ label: "Đang làm" });
-  await sheet.locator("#task-detail-priority").selectOption({ label: "Cao" });
+  await sheet.getByRole("combobox", { name: "Trạng thái OPA-1" }).click();
+  await page.getByRole("option", { name: "Đang làm" }).click();
+  await sheet.getByRole("combobox", { name: "Độ ưu tiên OPA-1" }).click();
+  await page.getByRole("option", { name: "Cao" }).click();
   await closeTaskDetail(page);
 
   const status = page.getByRole("button", { name: "Trạng thái Việc E2E" });
@@ -67,13 +67,20 @@ test("sửa tiêu đề, mô tả, người thực hiện và ngày rồi còn s
   await description.fill("Mô tả mới");
   await description.blur();
 
-  const assignee = sheet.getByLabel("Người thực hiện OPU-1");
+  const assignee = sheet.getByRole("combobox", {
+    name: "Người thực hiện OPU-1",
+  });
   await assignee.click();
+  await page.getByLabel("Tìm thành viên").fill("E2E Admin");
   await page.getByRole("option", { name: "E2E Admin" }).click();
-  await expect(assignee).toHaveValue("E2E Admin");
+  await expect(assignee).toContainText("E2E Admin");
 
-  await sheet.locator("#task-detail-start").fill("2026-12-01");
-  await sheet.locator("#task-detail-due").fill("2026-12-10");
+  const start = sheet.getByRole("textbox", { name: "Ngày bắt đầu OPU-1" });
+  const due = sheet.getByRole("textbox", { name: "Hạn chót OPU-1" });
+  await start.fill("2026-12-01");
+  await start.press("Enter");
+  await due.fill("2026-12-10");
+  await due.press("Enter");
   await closeTaskDetail(page);
 
   await page.reload();
@@ -82,13 +89,15 @@ test("sửa tiêu đề, mô tả, người thực hiện và ngày rồi còn s
     "Việc đã đổi tên",
   );
   await expect(reopened.getByLabel("Mô tả OPU-1")).toHaveValue("Mô tả mới");
-  await expect(reopened.getByLabel("Người thực hiện OPU-1")).toHaveValue(
-    "E2E Admin",
-  );
-  await expect(reopened.locator("#task-detail-start")).toHaveValue(
-    "2026-12-01",
-  );
-  await expect(reopened.locator("#task-detail-due")).toHaveValue("2026-12-10");
+  await expect(
+    reopened.getByRole("combobox", { name: "Người thực hiện OPU-1" }),
+  ).toContainText("E2E Admin");
+  await expect(
+    reopened.getByRole("textbox", { name: "Ngày bắt đầu OPU-1" }),
+  ).toHaveValue("01/12/2026");
+  await expect(
+    reopened.getByRole("textbox", { name: "Hạn chót OPU-1" }),
+  ).toHaveValue("10/12/2026");
 });
 
 test("tìm công việc thu hẹp danh sách rồi trả lại đủ", async ({ page }) => {
@@ -136,9 +145,8 @@ test("bảng hiển thị thẻ theo trạng thái và còn sau reload", async (
   await createTask(page, "Việc kéo thả");
 
   const sheet = await openTaskDetail(page, taskKey("OPX"));
-  await sheet
-    .locator("#task-detail-status")
-    .selectOption({ label: "Đang làm" });
+  await sheet.getByRole("combobox", { name: "Trạng thái OPX-1" }).click();
+  await page.getByRole("option", { name: "Đang làm" }).click();
   await closeTaskDetail(page);
 
   const projectColumn = (name: string) =>

@@ -1,10 +1,12 @@
 import type { ProjectStatus } from "@/api/types/projects";
 import type { User } from "@/api/types/users";
 import { Input } from "@/components/ui/input";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { TaskStatusIcon } from "@/components/common/task-status-icon";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+  SelectField,
+  type SelectOption,
+} from "@/components/common/select-field";
 
 export function TaskListFilters({
   search,
@@ -25,6 +27,24 @@ export function TaskListFilters({
   members: User[];
   statuses: ProjectStatus[];
 }) {
+  const assigneeOptions: SelectOption[] = [
+    { value: "all", label: "Tất cả người thực hiện" },
+    { value: "unassigned", label: "Chưa phân công" },
+    ...members.map((member) => ({
+      value: member.id,
+      label: member.full_name,
+      icon: <UserAvatar user={member} />,
+    })),
+  ];
+  const statusOptions: SelectOption[] = [
+    { value: "all", label: "Tất cả trạng thái" },
+    ...statuses.map((status) => ({
+      value: status.id,
+      label: status.name,
+      icon: <TaskStatusIcon status={status} />,
+    })),
+  ];
+
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <Input
@@ -34,39 +54,26 @@ export function TaskListFilters({
         aria-label="Tìm công việc"
         className="h-7 min-w-44 flex-1 border-transparent bg-transparent px-2 text-sm hover:border-input focus-visible:border-ring sm:max-w-xs"
       />
-      <NativeSelect
+      <SelectField
+        options={assigneeOptions}
         value={assigneeFilter}
-        onChange={(event) => setAssigneeFilter(event.target.value)}
-        aria-label="Lọc theo người thực hiện"
+        onValueChange={(next) => setAssigneeFilter(next ?? "all")}
+        label="Lọc theo người thực hiện"
+        searchable
+        searchLabel="Tìm người thực hiện"
         size="sm"
-        className="w-auto min-w-0 [&>select]:border-transparent [&>select]:bg-transparent [&>select]:pl-2 [&>select:hover]:border-input"
-      >
-        <NativeSelectOption value="all">
-          Tất cả người thực hiện
-        </NativeSelectOption>
-        <NativeSelectOption value="unassigned">
-          Chưa phân công
-        </NativeSelectOption>
-        {members.map((member) => (
-          <NativeSelectOption key={member.id} value={member.id}>
-            {member.full_name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <NativeSelect
+        variant="ghost"
+        className="w-auto"
+      />
+      <SelectField
+        options={statusOptions}
         value={statusFilter}
-        onChange={(event) => setStatusFilter(event.target.value)}
-        aria-label="Lọc theo trạng thái"
+        onValueChange={(next) => setStatusFilter(next ?? "all")}
+        label="Lọc theo trạng thái"
         size="sm"
-        className="w-auto min-w-0 [&>select]:border-transparent [&>select]:bg-transparent [&>select]:pl-2 [&>select:hover]:border-input"
-      >
-        <NativeSelectOption value="all">Tất cả trạng thái</NativeSelectOption>
-        {statuses.map((item) => (
-          <NativeSelectOption key={item.id} value={item.id}>
-            {item.name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        variant="ghost"
+        className="w-auto"
+      />
     </div>
   );
 }

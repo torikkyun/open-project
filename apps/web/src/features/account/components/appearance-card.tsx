@@ -1,22 +1,13 @@
 import { useEffect, useState } from "react";
 
 
-
-
-
-
-
-
-
-
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 
 
-
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectField } from "@/components/common/select-field";
 
 
 import { onThemeChange, readTheme, writeTheme, type Theme } from "@/lib/theme";
@@ -41,23 +32,26 @@ export function AppSettingsCard() {
       <CardContent>
         <FieldGroup>
           <Field orientation="responsive">
-            <FieldLabel htmlFor="app-theme">Giao diện</FieldLabel>
-            <NativeSelect
-              id="app-theme"
+            <FieldLabel>Giao diện</FieldLabel>
+            <SelectField
+              options={[
+                { value: "system", label: "Theo hệ thống" },
+                { value: "light", label: "Sáng" },
+                { value: "dark", label: "Tối" },
+              ]}
               value={theme}
-              onChange={(event) => writeTheme(event.target.value as Theme)}
+              onValueChange={(next) => {
+                if (!next) return;
+                const value = next as Theme;
+                setTheme(value);
+                writeTheme(value);
+              }}
+              label="Giao diện"
               className="min-w-40"
-            >
-              <NativeSelectOption value="system">
-                Theo hệ thống
-              </NativeSelectOption>
-              <NativeSelectOption value="light">Sáng</NativeSelectOption>
-              <NativeSelectOption value="dark">Tối</NativeSelectOption>
-            </NativeSelect>
+            />
           </Field>
         </FieldGroup>
       </CardContent>
     </Card>
   );
 }
-

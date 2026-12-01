@@ -49,6 +49,8 @@ tests/                      unit, integration, e2e, support
 
 - Khóa chính UUID; thời gian UTC; response ISO 8601.
 - Dùng khóa ngoại/ID (ví dụ `status_id`) thay vì hard-code key.
+- Hoàn thành task cha đưa các task con đang hoạt động sang cùng trạng thái;
+  task con tạo dưới cha đã hoàn thành nhận trạng thái của cha.
 - Cascade/restrict của FK phải có chủ đích và có test xóa.
 - Lỗi nghiệp vụ trả `{"detail": "..."}`; lỗi validate giữ mảng của FastAPI.
 - Contract API nằm trong `docs/` và được test với OpenAPI sinh ra.

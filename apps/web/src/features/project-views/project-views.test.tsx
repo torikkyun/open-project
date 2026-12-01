@@ -123,8 +123,12 @@ function openViews() {
 test("saved board uses its server filters and can update its layout", async () => {
   const user = userEvent.setup();
   openViews();
-  await screen.findByRole("option", { name: "Việc đang làm" });
-  await user.selectOptions(screen.getByLabelText("Bộ lọc đã lưu"), "view");
+  await user.click(
+    await screen.findByRole("combobox", { name: "Bộ lọc đã lưu" }),
+  );
+  await user.click(
+    await screen.findByRole("option", { name: "Việc đang làm" }),
+  );
   await waitFor(() =>
     expect(mocks.listAllTasks).toHaveBeenCalledWith("project", false, {
       status_ids: ["status"],
@@ -172,8 +176,12 @@ test("deleting a saved view resets its layout and filters", async () => {
   const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(true);
   mocks.deleteView.mockResolvedValue(undefined);
   openViews();
-  await screen.findByRole("option", { name: "Việc đang làm" });
-  await user.selectOptions(screen.getByLabelText("Bộ lọc đã lưu"), "view");
+  await user.click(
+    await screen.findByRole("combobox", { name: "Bộ lọc đã lưu" }),
+  );
+  await user.click(
+    await screen.findByRole("option", { name: "Việc đang làm" }),
+  );
   await user.click(screen.getByRole("button", { name: "Xóa bộ lọc" }));
   await waitFor(() =>
     expect(mocks.deleteView).toHaveBeenCalledWith("project", "view"),
@@ -186,7 +194,7 @@ test("deleting a saved view resets its layout and filters", async () => {
     ).toBe("true"),
   );
   expect(
-    (screen.getByLabelText("Bộ lọc đã lưu") as HTMLSelectElement).value,
-  ).toBe("");
+    screen.getByRole("combobox", { name: "Bộ lọc đã lưu" }).textContent,
+  ).toContain("Bộ lọc mới");
   confirm.mockRestore();
 });

@@ -9,23 +9,26 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { QueryMessage } from "@/components/common/query-message";
+import {
+  SelectField,
+  type SelectOption,
+} from "@/components/common/select-field";
+import { TaskStatusIcon } from "@/components/common/task-status-icon";
 import { useProjectMembers } from "@/services/members.service";
 import { useProjectStatuses } from "@/services/statuses.service";
 import {
   BOARD_PAGE_SIZE,
   useBoardColumns,
+  useProjectTasks,
   useUpdateTask,
   type BoardColumnFilters,
 } from "@/services/tasks.service";
+import { buildTaskCodes, taskCodeFor } from "@/utils/task-code";
+import { groupTasks } from "../utils/task";
+import { BoardTaskCard } from "./board/board-task-card";
 import { TaskDetailSheet } from "./detail/task-detail-sheet";
-import { TaskStatusMenu } from "./task-meta";
-import { formatDate } from "@/utils/dates";
 
 export function ProjectTaskBoard({
   projectId,
@@ -36,13 +39,16 @@ export function ProjectTaskBoard({
 }) {
   const statusesQuery = useProjectStatuses(projectId);
   const membersQuery = useProjectMembers(projectId);
+  const allTasksQuery = useProjectTasks(projectId);
   const statuses = statusesQuery.data ?? [];
   const members = membersQuery.data ?? [];
+  const allTasks = allTasksQuery.data ?? [];
 
   const [search, setSearch] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [detailTaskId, setDetailTaskId] = useState<UUID | null>(null);
   const [limits, setLimits] = useState<Record<string, number>>({});
+  const [dragOverColumn, setDragOverColumn] = useState<UUID | null>(null);
   const normalizedSearch = useDeferredSearch(search);
 
   const membersById = useMemo(
@@ -51,6 +57,26 @@ export function ProjectTaskBoard({
         members.map((member): [UUID, User] => [member.id, member]),
       ),
     [members],
+  );
+  const allById = useMemo(
+    () =>
+      new Map<UUID, Task>(
+        allTasks.map((task): [UUID, Task] => [task.id, task]),
+      ),
+    [allTasks],
+  );
+  const taskGroups = useMemo(() => groupTasks(allTasks), [allTasks]);
+  const codes = useMemo(
+    () => buildTaskCodes(allTasks, projectKey),
+    [allTasks, projectKey],
+  );
+  const order = useMemo(
+    () => new Map(taskGroups.ordered.map((task, index) => [task.id, index])),
+    [taskGroups],
+  );
+  const statusById = useMemo(
+    () => new Map(statuses.map((status) => [status.id, status])),
+    [statuses],
   );
 
   const columnFilters = useMemo<BoardColumnFilters>(
@@ -87,17 +113,43 @@ export function ProjectTaskBoard({
   });
 
   const detailTask = detailTaskId
-    ? (tasksById.get(detailTaskId) ?? null)
+    ? (allById.get(detailTaskId) ?? tasksById.get(detailTaskId) ?? null)
     : null;
   const detailParentTask = detailTask?.parent_task_id
-    ? (tasksById.get(detailTask.parent_task_id) ?? null)
+    ? (allById.get(detailTask.parent_task_id) ??
+      tasksById.get(detailTask.parent_task_id) ??
+      null)
     : null;
 
-  if (statusesQuery.isPending || membersQuery.isPending) {
+  const assigneeOptions: SelectOption[] = [
+    { value: "all", label: "Tất cả người thực hiện" },
+    { value: "unassigned", label: "Chưa phân công" },
+    ...members.map((member) => ({
+      value: member.id,
+      label: member.full_name,
+      icon: <UserAvatar user={member} />,
+    })),
+  ];
+
+  if (
+    statusesQuery.isPending ||
+    membersQuery.isPending ||
+    allTasksQuery.isPending
+  ) {
     return <QueryMessage pending error={null} />;
   }
-  if (statusesQuery.error || membersQuery.error) {
-    return <QueryMessage pending={false} error={statusesQuery.error ?? membersQuery.error ?? null} />;
+  if (statusesQuery.error || membersQuery.error || allTasksQuery.error) {
+    return (
+      <QueryMessage
+        pending={false}
+        error={
+          statusesQuery.error ??
+          membersQuery.error ??
+          allTasksQuery.error ??
+          null
+        }
+      />
+    );
   }
 
   function changeStatus(task: Task, statusId: UUID) {
@@ -109,6 +161,12 @@ export function ProjectTaskBoard({
     projectKey,
     task: detailTask,
     parentTask: detailParentTask,
+    code: detailTask
+      ? taskCodeFor(codes, detailTask, projectKey)
+      : undefined,
+    parentCode: detailParentTask
+      ? taskCodeFor(codes, detailParentTask, projectKey)
+      : undefined,
     members,
     membersById,
     updateTask,
@@ -128,25 +186,17 @@ export function ProjectTaskBoard({
               aria-label="Tìm công việc"
               className="h-7 min-w-44 flex-1 border-transparent bg-transparent px-2 text-sm hover:border-input focus-visible:border-ring sm:max-w-xs"
             />
-            <NativeSelect
+            <SelectField
+              options={assigneeOptions}
               value={assigneeFilter}
-              onChange={(event) => setAssigneeFilter(event.target.value)}
-              aria-label="Lọc theo người thực hiện"
+              onValueChange={(next) => setAssigneeFilter(next ?? "all")}
+              label="Lọc theo người thực hiện"
+              searchable
+              searchLabel="Tìm người thực hiện"
               size="sm"
-              className="w-auto min-w-0 [&>select]:border-transparent [&>select]:bg-transparent [&>select]:pl-2 [&>select:hover]:border-input"
-            >
-              <NativeSelectOption value="all">
-                Tất cả người thực hiện
-              </NativeSelectOption>
-              <NativeSelectOption value="unassigned">
-                Chưa phân công
-              </NativeSelectOption>
-              {members.map((member) => (
-                <NativeSelectOption key={member.id} value={member.id}>
-                  {member.full_name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              variant="ghost"
+              className="w-auto"
+            />
           </div>
 
           {updateMutation.error && (
@@ -156,10 +206,14 @@ export function ProjectTaskBoard({
           )}
 
           <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-            <div className="flex min-w-0 items-start gap-3">
+            <div className="flex min-h-full min-w-0 items-stretch gap-3">
               {statuses.map((column, index) => {
                 const query = columns[index];
-                const columnTasks = query?.data ?? [];
+                const columnTasks = [...(query?.data ?? [])].sort(
+                  (left, right) =>
+                    (order.get(left.id) ?? Number.MAX_SAFE_INTEGER) -
+                    (order.get(right.id) ?? Number.MAX_SAFE_INTEGER),
+                );
                 const limit = limits[column.id] ?? BOARD_PAGE_SIZE;
                 const hasMore = columnTasks.length >= limit;
                 return (
@@ -167,92 +221,94 @@ export function ProjectTaskBoard({
                     role="group"
                     key={column.id}
                     aria-label={column.name}
-                    className="min-h-64 w-66 shrink-0 gap-0 overflow-visible rounded-lg bg-muted/40 py-0 ring-1 ring-border/50"
+                    className={`flex min-h-64 w-66 shrink-0 flex-col self-stretch gap-0 overflow-visible rounded-lg bg-muted/40 py-0 ring-1 transition-colors ${
+                      dragOverColumn === column.id
+                        ? "bg-muted/60 ring-2 ring-ring"
+                        : "ring-border/50"
+                    }`}
+                    onDragEnter={() => setDragOverColumn(column.id)}
                     onDragOver={(event) => {
                       event.preventDefault();
                       event.dataTransfer.dropEffect = "move";
+                      setDragOverColumn(column.id);
+                    }}
+                    onDragLeave={(event) => {
+                      if (
+                        !event.currentTarget.contains(
+                          event.relatedTarget as Node | null,
+                        )
+                      ) {
+                        setDragOverColumn(null);
+                      }
                     }}
                     onDrop={(event) => {
                       event.preventDefault();
-                      const task = tasksById.get(
-                        event.dataTransfer.getData("text/plain"),
-                      );
+                      setDragOverColumn(null);
+                      const task =
+                        tasksById.get(
+                          event.dataTransfer.getData("text/plain"),
+                        ) ??
+                        allById.get(event.dataTransfer.getData("text/plain"));
                       if (task) changeStatus(task, column.id);
                     }}
                   >
                     <div className="sticky top-0 z-10 flex h-8 flex-row items-center justify-between gap-2 bg-muted/40 px-2 py-0 backdrop-blur">
-                      <div className="text-meta font-medium tracking-caps text-muted-foreground uppercase">
-                        {column.name}
+                      <div className="flex min-w-0 items-center gap-1.5 text-meta font-medium tracking-caps text-muted-foreground uppercase">
+                        <TaskStatusIcon status={column} />
+                        <span className="truncate">{column.name}</span>
                       </div>
                       <Badge variant="secondary" className="tabular-nums">
                         {columnTasks.length}
                         {hasMore ? "+" : ""}
                       </Badge>
                     </div>
-                    <div className="flex flex-col gap-2 p-2">
+                    <div className="flex flex-1 flex-col gap-2 p-2">
                       {columnTasks.map((task) => {
                         const parent = task.parent_task_id
-                          ? tasksById.get(task.parent_task_id)
-                          : undefined;
+                          ? allById.get(task.parent_task_id)
+                          : null;
+                        const children = taskGroups.children.get(task.id) ?? [];
+                        const incompleteChildren = children.filter(
+                          (child) =>
+                            statusById.get(child.status_id)?.category !==
+                            "completed",
+                        ).length;
                         const assignee = task.assignee_id
                           ? membersById.get(task.assignee_id)
                           : undefined;
                         return (
-                          <div
+                          <BoardTaskCard
                             key={task.id}
-                            draggable
+                            task={task}
+                            code={taskCodeFor(codes, task, projectKey)}
+                            parent={
+                              parent
+                                ? {
+                                    code: taskCodeFor(
+                                      codes,
+                                      parent,
+                                      projectKey,
+                                    ),
+                                    title: parent.title,
+                                  }
+                                : null
+                            }
+                            childCount={children.length}
+                            incompleteChildren={incompleteChildren}
+                            assignee={assignee}
+                            statuses={statuses}
+                            onOpen={() => setDetailTaskId(task.id)}
+                            onStatusChange={(status) =>
+                              changeStatus(task, status)
+                            }
                             onDragStart={(event) => {
-                              event.dataTransfer.setData("text/plain", task.id);
+                              event.dataTransfer.setData(
+                                "text/plain",
+                                task.id,
+                              );
                               event.dataTransfer.effectAllowed = "move";
                             }}
-                            onClick={(event) => {
-                              if (
-                                (event.target as HTMLElement).closest(
-                                  "button, a, input",
-                                )
-                              ) {
-                                return;
-                              }
-                              setDetailTaskId(task.id);
-                            }}
-                            className="cursor-grab gap-2 rounded-xl bg-background py-2 text-sm text-card-foreground shadow-card ring-1 ring-border/60 transition duration-150 ease-out hover:-translate-y-px hover:shadow-lift active:cursor-grabbing motion-reduce:transform-none motion-reduce:transition-none"
-                          >
-                            <div className="flex flex-col gap-1.5 px-2.5">
-                              {parent && (
-                                <p className="truncate text-xs text-muted-foreground">
-                                  {parent.title}
-                                </p>
-                              )}
-                              <div className="flex items-start justify-between gap-1">
-                                <h3 className="line-clamp-2 min-w-0 text-sm font-medium">
-                                  {task.title}
-                                </h3>
-                                <TaskStatusMenu
-                                  status={task.status_id}
-                                  statuses={statuses}
-                                  title={task.title}
-                                  onChange={(status) =>
-                                    changeStatus(task, status)
-                                  }
-                                />
-                              </div>
-                              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span className="flex min-w-0 items-center gap-1.5">
-                                  {assignee ? (
-                                    <UserAvatar user={assignee} />
-                                  ) : null}
-                                  <span className="truncate">
-                                    {assignee?.full_name ?? "Chưa giao"}
-                                  </span>
-                                </span>
-                                {task.due_at && (
-                                  <span className="shrink-0 tabular-nums">
-                                    {formatDate(task.due_at)}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
+                          />
                         );
                       })}
 

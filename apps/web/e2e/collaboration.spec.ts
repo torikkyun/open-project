@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { MEMBER } from "./support/env";
 import {
+  addMember,
   closeTaskDetail,
   createProject,
   createTask,
@@ -34,20 +35,18 @@ test("giao việc cho thành viên tạo thông báo trong hộp thư của họ
   await createProject(page, { name: "Dự án Thông báo", key: "OPD" });
   await createTask(page, "Việc giao cho thành viên");
 
-  await page.getByRole("tab", { name: "Thành viên" }).click();
-  const memberPicker = page.getByLabel("Thêm thành viên vào dự án");
-  await memberPicker.click();
-  await memberPicker.fill("E2E Member");
-  await page.getByRole("option", { name: /E2E Member/ }).click();
+  await addMember(page, "E2E Member");
   await expect(page.getByText(MEMBER.email)).toBeVisible();
 
   await page.getByRole("tab", { name: "Danh sách" }).click();
   const sheet = await openTaskDetail(page, taskKey("OPD"));
-  const assignee = sheet.getByLabel(`Người thực hiện ${taskKey("OPD")}`);
+  const assignee = sheet.getByRole("combobox", {
+    name: `Người thực hiện ${taskKey("OPD")}`,
+  });
   await assignee.click();
-  await assignee.fill("E2E Member");
+  await page.getByLabel("Tìm thành viên").fill("E2E Member");
   await page.getByRole("option", { name: /E2E Member/ }).click();
-  await expect(assignee).toHaveValue("E2E Member");
+  await expect(assignee).toContainText("E2E Member");
   await closeTaskDetail(page);
 
   await signOut(page);
@@ -73,17 +72,12 @@ test("nhắc đến thành viên tạo thông báo và đánh dấu tất cả �
   await createProject(page, { name: "Dự án Nhắc", key: "OPN" });
   await createTask(page, "Việc được nhắc");
 
-  await page.getByRole("tab", { name: "Thành viên" }).click();
-  const picker = page.getByLabel("Thêm thành viên vào dự án");
-  await picker.click();
-  await picker.fill("E2E Member");
-  await page.getByRole("option", { name: /E2E Member/ }).click();
+  await addMember(page, "E2E Member");
 
   await page.getByRole("tab", { name: "Danh sách" }).click();
   const sheet = await openTaskDetail(page, taskKey("OPN"));
-  await sheet.getByLabel("Nhắc đến thành viên").selectOption({
-    label: "E2E Member",
-  });
+  await sheet.getByLabel("Nội dung bình luận").fill("@");
+  await sheet.getByRole("option", { name: "E2E Member" }).click();
   await sheet.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(sheet.getByText("@E2E Member")).toBeVisible();
   await closeTaskDetail(page);

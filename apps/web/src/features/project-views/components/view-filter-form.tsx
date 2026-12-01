@@ -15,9 +15,9 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+  SelectField,
+  type SelectOption,
+} from "@/components/common/select-field";
 import { ViewTypeControl, type ViewType } from "./view-type-control";
 import { priorities } from "@/constants/task-priorities";
 
@@ -61,27 +61,35 @@ export function ViewFilterForm({
     checked
       ? [...(values ?? []), value]
       : (values ?? []).filter((id) => id !== value);
+  const viewOptions: SelectOption[] = [
+    { value: "", label: "Bộ lọc mới" },
+    ...views.map((view) => ({
+      value: view.id,
+      label: `${view.name}${view.is_private ? " (riêng tư)" : ""}`,
+    })),
+  ];
+  const dueOptions: SelectOption[] = [
+    { value: "", label: "Tất cả" },
+    { value: "overdue", label: "Quá hạn" },
+    { value: "today", label: "Hôm nay" },
+    { value: "week", label: "Tuần này" },
+    { value: "none", label: "Không có hạn" },
+  ];
 
   return (
     <FieldGroup>
       <Field>
-        <FieldLabel htmlFor="saved-view">Bộ lọc đã lưu</FieldLabel>
-        <NativeSelect
-          id="saved-view"
+        <FieldLabel>Bộ lọc đã lưu</FieldLabel>
+        <SelectField
+          options={viewOptions}
           value={viewId}
-          onChange={(event) => {
-            const view = views.find((item) => item.id === event.target.value);
+          onValueChange={(id) => {
+            const view = views.find((item) => item.id === id);
             onSelectView(view);
           }}
-        >
-          <NativeSelectOption value="">Bộ lọc mới</NativeSelectOption>
-          {views.map((view) => (
-            <NativeSelectOption key={view.id} value={view.id}>
-              {view.name}
-              {view.is_private ? " (riêng tư)" : ""}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          label="Bộ lọc đã lưu"
+          className="w-full sm:max-w-64"
+        />
       </Field>
       <Field>
         <FieldLabel>Kiểu hiển thị</FieldLabel>
@@ -190,23 +198,19 @@ export function ViewFilterForm({
         </div>
       </FieldSet>
       <Field>
-        <FieldLabel htmlFor="view-due">Hạn chót</FieldLabel>
-        <NativeSelect
-          id="view-due"
+        <FieldLabel>Hạn chót</FieldLabel>
+        <SelectField
+          options={dueOptions}
           value={filters.due ?? ""}
-          onChange={(event) =>
+          onValueChange={(next) =>
             change({
               ...filters,
-              due: (event.target.value || null) as ViewFilters["due"],
+              due: (next || null) as ViewFilters["due"],
             })
           }
-        >
-          <NativeSelectOption value="">Tất cả</NativeSelectOption>
-          <NativeSelectOption value="overdue">Quá hạn</NativeSelectOption>
-          <NativeSelectOption value="today">Hôm nay</NativeSelectOption>
-          <NativeSelectOption value="week">Tuần này</NativeSelectOption>
-          <NativeSelectOption value="none">Không có hạn</NativeSelectOption>
-        </NativeSelect>
+          label="Hạn chót"
+          className="w-full sm:max-w-56"
+        />
       </Field>
       <Field>
         <FieldLabel htmlFor="view-due-from">Hạn từ</FieldLabel>

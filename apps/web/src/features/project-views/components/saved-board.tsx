@@ -16,10 +16,17 @@ type Props = {
   statuses: ProjectStatus[];
   projectId: UUID;
   projectKey: string;
+  codes?: Map<UUID, string>;
 };
 
 
-export function Board({ tasks, statuses, projectId, projectKey }: Props) {
+export function Board({
+  tasks,
+  statuses,
+  projectId,
+  projectKey,
+  codes,
+}: Props) {
   return (
     <div className="flex items-start gap-3 overflow-x-auto pb-2">
       {groupByStatus(tasks, statuses).map((group) => (
@@ -36,6 +43,7 @@ export function Board({ tasks, statuses, projectId, projectKey }: Props) {
                   task={task}
                   projectId={projectId}
                   projectKey={projectKey}
+                  codes={codes}
                 />
               ))
             ) : (

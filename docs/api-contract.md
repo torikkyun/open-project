@@ -274,6 +274,12 @@ Thứ tự: `due_at` tăng dần, null cuối; sau đó `position`, `created_at`
 `POST .../tasks/reorder` phải gửi đủ toàn bộ task cùng cấp đang hoạt động
 (không tính task đã archive); danh sách thiếu hoặc thừa trả 422.
 
+Hoàn thành cha: khi `PATCH` công việc cha sang trạng thái có
+`category = "completed"`, API đặt mọi công việc con đang hoạt động sang cùng
+`status_id`, ghi event `status_changed` và thông báo cho watcher của từng công
+việc con. Task con đã archive không bị đổi. Tạo công việc con dưới cha đã hoàn
+thành thì công việc con nhận trạng thái của cha. Mở lại cha không mở lại con.
+
 ### 5.3 Bộ lọc danh sách
 
 Query của `GET /projects/{project_id}/tasks`:

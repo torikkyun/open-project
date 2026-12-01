@@ -1,10 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { useMyTasks } from "@/services/tasks.service";
+import { useMyTasks, useTaskCodes } from "@/services/tasks.service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { taskCodeFor } from "@/utils/task-code";
 
 export function MyTasksPage() {
   const query = useMyTasks();
+  const codes = useTaskCodes(
+    query.data?.map((task) => task.project) ?? [],
+  );
   return (
     <main className="h-full overflow-auto p-4 sm:p-6">
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
@@ -28,7 +32,8 @@ export function MyTasksPage() {
               >
                 <div>
                   <p>
-                    {task.project.project_key}-{task.task_number} · {task.title}
+                    {taskCodeFor(codes, task, task.project.project_key)} ·{" "}
+                    {task.title}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {task.project.name}

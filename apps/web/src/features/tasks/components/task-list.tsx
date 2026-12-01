@@ -16,6 +16,7 @@ import { QuickCreateFooter } from "./list/quick-create-footer";
 import { SortableTaskRow } from "./list/sortable-task-row";
 import { createTaskColumns } from "./list/task-columns";
 import { taskFeatures } from "./task-table-features";
+import { taskCodeFor } from "@/utils/task-code";
 
 export function ProjectTaskList({
   projectId,
@@ -27,6 +28,7 @@ export function ProjectTaskList({
   const {
     tasks,
     taskGroups,
+    taskCodes,
     shortProjectKey,
     search,
     setSearch,
@@ -254,6 +256,16 @@ export function ProjectTaskList({
         projectKey={shortProjectKey}
         task={detailTask}
         parentTask={detailParentTask}
+        code={
+          detailTask
+            ? taskCodeFor(taskCodes, detailTask, shortProjectKey)
+            : undefined
+        }
+        parentCode={
+          detailParentTask
+            ? taskCodeFor(taskCodes, detailParentTask, shortProjectKey)
+            : undefined
+        }
         members={tasks.members}
         membersById={tasks.membersById}
         updateTask={tasks.updateTask}
@@ -263,6 +275,7 @@ export function ProjectTaskList({
       <TaskDragOverlay
         activeTask={activeTask}
         shortProjectKey={shortProjectKey}
+        codes={taskCodes}
         collapsedTasks={collapsedTasks}
         childrenByParent={taskGroups.children}
       />

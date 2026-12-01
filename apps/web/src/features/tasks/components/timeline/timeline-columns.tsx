@@ -9,6 +9,7 @@ import { TaskKeyButton } from "../task-key-button";
 import { TaskTitleInput } from "../task-title-input";
 import type { TaskListContext } from "../task-list-types";
 import { columnHelper } from "../task-table-features";
+import { taskCodeFor } from "@/utils/task-code";
 
 export function createTimelineColumns(ctxRef: RefObject<TaskListContext>) {
   return columnHelper.columns([
@@ -125,7 +126,7 @@ export function createTimelineColumns(ctxRef: RefObject<TaskListContext>) {
               <span className="size-5 shrink-0" />
             )}
             <TaskKeyButton
-              label={`${c.shortProjectKey.toUpperCase()}-${task.task_number}`}
+              label={taskCodeFor(c.taskCodes, task, c.shortProjectKey)}
               onOpen={() => c.openTaskDetail(task.id)}
             />
             <TaskTitleInput task={task} updateTask={c.updateTask} />

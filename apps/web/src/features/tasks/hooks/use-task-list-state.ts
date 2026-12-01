@@ -8,6 +8,7 @@ import { useDeferredSearch } from "@/hooks/use-deferred-search";
 import { moveTask } from "../utils/task-list";
 import { useProjectTasks } from "./use-project-tasks";
 import type { TaskListContext } from "../components/task-list-types";
+import { buildTaskCodes } from "@/utils/task-code";
 
 export function useTaskListState(projectId: UUID, projectKey: string) {
   const [search, setSearch] = useState("");
@@ -21,6 +22,10 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
 
   const tasks = useProjectTasks(projectId);
   const taskGroups = useMemo(() => groupTasks(tasks.tasks), [tasks.tasks]);
+  const taskCodes = useMemo(
+    () => buildTaskCodes(tasks.tasks, projectKey),
+    [tasks.tasks, projectKey],
+  );
   const shortProjectKey = projectKeyPrefix(projectKey);
   const parentTaskIds = taskGroups.roots
     .filter((task) => taskGroups.children.has(task.id))
@@ -146,8 +151,8 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
     byId: taskGroups.byId,
     visibleTasks,
     children: taskGroups.children,
-    memberItems: tasks.memberItems,
     shortProjectKey,
+    taskCodes,
     newTask: tasks.newTask,
     quickCreateOpen: tasks.quickCreateOpen,
     reorderPending: tasks.reorderPending,
@@ -163,6 +168,7 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
   return {
     tasks,
     taskGroups,
+    taskCodes,
     shortProjectKey,
     search,
     setSearch,

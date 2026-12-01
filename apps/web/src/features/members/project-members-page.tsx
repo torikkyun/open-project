@@ -7,13 +7,9 @@ import { useAuth } from "@/context/auth-provider";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox";
+  SelectField,
+  type SelectOption,
+} from "@/components/common/select-field";
 import {
   useAddMember,
   useMemberCandidates,
@@ -42,40 +38,31 @@ export function ProjectMembers({ project }: { project: Project }) {
     addMutation.error ??
     removeMutation.error ??
     candidatesQuery.error;
+  const candidateOptions: SelectOption[] = candidates.map((candidate) => ({
+    value: candidate.id,
+    label: `${candidate.full_name} · ${candidate.email}`,
+    icon: <UserAvatar user={candidate} />,
+  }));
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-auto rounded-lg border bg-background p-3">
       {isOwner ? (
-        <Combobox
-          items={candidates.map((candidate) => candidate.id)}
+        <SelectField
+          options={candidateOptions}
           value={selected}
-          itemToStringLabel={(id) =>
-            candidates.find((candidate) => candidate.id === id)?.full_name ?? ""
-          }
-          autoHighlight
           onValueChange={(id) => {
             setSelected(id);
-            if (id) addMutation.mutate(id, { onSuccess: resetSelection });
+            if (id)
+              addMutation.mutate(id, { onSuccess: resetSelection });
           }}
-        >
-          <ComboboxInput
-            aria-label="Thêm thành viên vào dự án"
-            placeholder="Thêm thành viên theo tên hoặc email"
-            className="w-full min-w-0 sm:max-w-sm"
-            disabled={addMutation.isPending}
-          />
-          <ComboboxContent>
-            <ComboboxEmpty>Không còn tài khoản nào để thêm.</ComboboxEmpty>
-            <ComboboxList>
-              {candidates.map((candidate) => (
-                <ComboboxItem key={candidate.id} value={candidate.id}>
-                  <UserAvatar user={candidate} />
-                  {candidate.full_name} · {candidate.email}
-                </ComboboxItem>
-              ))}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
+          label="Thêm thành viên vào dự án"
+          placeholder="Thêm thành viên theo tên hoặc email"
+          searchable
+          searchLabel="Tìm thành viên"
+          emptyLabel="Không còn tài khoản nào để thêm."
+          disabled={addMutation.isPending}
+          className="w-full sm:max-w-sm"
+        />
       ) : (
         <p className="text-sm text-muted-foreground">
           Chỉ chủ sở hữu dự án mới thêm được thành viên.

@@ -28,8 +28,8 @@ export type TaskListContext = {
   byId: Map<UUID, Task>;
   visibleTasks: Task[];
   children: Map<UUID, Task[]>;
-  memberItems: string[];
   shortProjectKey: string;
+  taskCodes: Map<UUID, string>;
   newTask: TaskDraft | null;
   quickCreateOpen: boolean;
   reorderPending: boolean;

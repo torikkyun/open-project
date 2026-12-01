@@ -16,6 +16,7 @@ type Props = {
   statuses: ProjectStatus[];
   projectId: UUID;
   projectKey: string;
+  codes?: Map<UUID, string>;
 };
 
 
@@ -23,6 +24,7 @@ export function SavedCalendar({
   tasks,
   projectId,
   projectKey,
+  codes,
 }: Omit<Props, "statuses">) {
   const [selected, setSelected] = useState<string | null>(null);
   const byDate = useMemo(() => {
@@ -118,6 +120,7 @@ export function SavedCalendar({
                 task={task}
                 projectId={projectId}
                 projectKey={projectKey}
+                codes={codes}
               />
             ))
           ) : (
@@ -134,6 +137,7 @@ export function SavedCalendar({
               task={task}
               projectId={projectId}
               projectKey={projectKey}
+              codes={codes}
             />
           ))}
         </section>

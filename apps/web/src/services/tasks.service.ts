@@ -27,6 +27,7 @@ import {
 import { useProjectMembers } from "./members.service";
 import { qk } from "./query-keys";
 import { useProjectStatuses } from "./statuses.service";
+import { buildTaskCodes } from "@/utils/task-code";
 
 // Every task of a project, all pages, as the board/timeline/archive views need
 // it. The detail panel reads one task through `useTask`.
@@ -122,6 +123,36 @@ export function useMyTasks(limit = 100) {
     queryKey: qk.myTasks,
     queryFn: () => listMyTasks(limit),
   });
+}
+
+// Mã hiển thị của các task nằm ngoài trang dự án (Hộp thư, Việc của tôi).
+// Dùng chung query key với `useProjectTasks` nên tận dụng cache.
+export function useTaskCodes(
+  projects: { id: UUID; project_key: string }[],
+) {
+  const unique = useMemo(() => {
+    const byId = new Map<UUID, string>();
+    for (const project of projects) {
+      if (!byId.has(project.id)) byId.set(project.id, project.project_key);
+    }
+    return [...byId.entries()];
+  }, [projects]);
+  const queries = useQueries({
+    queries: unique.map(([projectId]) => ({
+      queryKey: qk.tasks(projectId),
+      queryFn: () => listAllTasks(projectId),
+    })),
+  });
+  return useMemo(() => {
+    const codes = new Map<UUID, string>();
+    unique.forEach(([, projectKey], index) => {
+      const tasks = queries[index]?.data ?? [];
+      for (const [taskId, code] of buildTaskCodes(tasks, projectKey)) {
+        codes.set(taskId, code);
+      }
+    });
+    return codes;
+  }, [unique, queries]);
 }
 
 export function useArchivedTasks(projectId: UUID) {

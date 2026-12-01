@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { UUID } from "@/api/types/common";
 import type { TaskUpdate } from "@/api/types/tasks";
 import {
@@ -14,10 +14,6 @@ export function useProjectTasks(projectId: UUID) {  const taskData = useProjectT
   const [newTask, setNewTask] = useState<TaskDraft | null>(null);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [quickCreateTitle, setQuickCreateTitle] = useState("");
-  const memberItems = useMemo(
-    () => ["", ...taskData.members.map((member) => member.id)],
-    [taskData.members],
-  );
 
   const updateMutation = useUpdateTask(projectId, taskData.statuses);
   const reorderMutation = useReorderTasks(projectId);
@@ -86,7 +82,6 @@ export function useProjectTasks(projectId: UUID) {  const taskData = useProjectT
     setQuickCreateOpen,
     quickCreateTitle,
     setQuickCreateTitle,
-    memberItems,
     updateTask,
     submitNewTask,
     submitQuickTask,

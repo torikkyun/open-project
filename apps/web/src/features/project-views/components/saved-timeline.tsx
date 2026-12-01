@@ -16,10 +16,11 @@ type Props = {
   statuses: ProjectStatus[];
   projectId: UUID;
   projectKey: string;
+  codes?: Map<UUID, string>;
 };
 
 
-export function Timeline({ tasks, projectId, projectKey }: Props) {
+export function Timeline({ tasks, projectId, projectKey, codes }: Props) {
   const [month, setMonth] = useState(
     () => localDate(new Date())?.slice(0, 7) ?? "",
   );
@@ -67,6 +68,7 @@ export function Timeline({ tasks, projectId, projectKey }: Props) {
                 task={task}
                 projectId={projectId}
                 projectKey={projectKey}
+                codes={codes}
               />
               <p className="px-2 text-xs text-muted-foreground">
                 {task.start_at
@@ -103,6 +105,7 @@ export function Timeline({ tasks, projectId, projectKey }: Props) {
               task={task}
               projectId={projectId}
               projectKey={projectKey}
+              codes={codes}
             />
           ))}
         </section>
@@ -116,6 +119,7 @@ export function Timeline({ tasks, projectId, projectKey }: Props) {
               task={task}
               projectId={projectId}
               projectKey={projectKey}
+              codes={codes}
             />
           ))}
         </section>

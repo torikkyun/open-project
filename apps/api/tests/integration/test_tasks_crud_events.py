@@ -198,6 +198,80 @@ async def test_update_task_records_events_and_notifications(auth_client, db_sess
         assert response.status_code == 422, (field, response.text)
 
 
+async def test_completing_parent_completes_active_children(auth_client, db_session):
+    _, client = await auth_client("owner-task-cascade@example.com")
+    project = await create_project(client, key="CASC")
+    project_id = UUID(project["id"])
+    todo = await status_by_key(client, project_id, "todo")
+    done = await status_by_key(client, project_id, "done")
+
+    parent = await create_task(client, project_id, title="Cha")
+    first = await create_task(
+        client, project_id, title="Con 1", parent_task_id=parent["id"]
+    )
+    second = await create_task(
+        client,
+        project_id,
+        title="Con 2",
+        parent_task_id=parent["id"],
+        status_id=UUID(done["id"]),
+    )
+    archived = await create_task(
+        client, project_id, title="Con lưu trữ", parent_task_id=parent["id"]
+    )
+    assert (
+        await client.post(
+            f"/api/v1/projects/{project['id']}/tasks/{archived['id']}/archive"
+        )
+    ).status_code == 200
+
+    completed = await client.patch(
+        f"/api/v1/projects/{project['id']}/tasks/{parent['id']}",
+        json={"status_id": done["id"]},
+    )
+    assert completed.status_code == 200, completed.text
+
+    async def read(task_id: str) -> dict:
+        response = await client.get(
+            f"/api/v1/projects/{project['id']}/tasks/{task_id}"
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    assert (await read(first["id"]))["status_id"] == done["id"]
+    assert (await read(second["id"]))["status_id"] == done["id"]
+    assert (await read(archived["id"]))["status_id"] == todo["id"]
+    assert (await read(first["id"]))["status"] == "done"
+
+    child_events = (
+        await db_session.scalars(
+            select(TaskEvent).where(TaskEvent.task_id == UUID(first["id"]))
+        )
+    ).all()
+    assert "status_changed" in {event.kind for event in child_events}
+
+    reopened = await client.patch(
+        f"/api/v1/projects/{project['id']}/tasks/{parent['id']}",
+        json={"status_id": todo["id"]},
+    )
+    assert reopened.status_code == 200, reopened.text
+    assert (await read(first["id"]))["status_id"] == done["id"]
+
+    third = await create_task(
+        client, project_id, title="Con 3", parent_task_id=parent["id"]
+    )
+    assert third["status_id"] == todo["id"]
+
+    await client.patch(
+        f"/api/v1/projects/{project['id']}/tasks/{parent['id']}",
+        json={"status_id": done["id"]},
+    )
+    inherited = await create_task(
+        client, project_id, title="Con 4", parent_task_id=parent["id"]
+    )
+    assert inherited["status_id"] == done["id"]
+
+
 async def test_delete_task_cascades_rows_and_files(auth_client, db_session):
     _, client = await auth_client("owner-task-delete@example.com")
     project = await create_project(client, key="DELT")

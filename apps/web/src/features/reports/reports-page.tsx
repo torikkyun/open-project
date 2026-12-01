@@ -11,7 +11,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { projectKeyPrefix } from "@/utils/project-key";
+import { buildTaskCodes, taskCodeFor } from "@/utils/task-code";
 import { useProjectTaskData } from "@/services/tasks.service";
 import {
   createdPerWeek,
@@ -38,7 +38,6 @@ export function ProjectReports({
   projectKey: string;
 }) {
   const data = useProjectTaskData(projectId);
-  const prefix = projectKeyPrefix(projectKey).toUpperCase();
 
   if (data.isPending) {
     return (
@@ -58,6 +57,7 @@ export function ProjectReports({
 
   const tasks = data.tasks;
   const statuses = data.statuses;
+  const codes = buildTaskCodes(tasks, projectKey);
   const stats = summary(tasks, statuses);
   const distribution = statusDistribution(tasks, statuses);
   const load = workload(tasks, statuses, data.members);
@@ -228,7 +228,7 @@ export function ProjectReports({
                   aria-hidden="true"
                 />
                 <span className="shrink-0 font-mono text-meta text-muted-foreground">
-                  {prefix}-{task.task_number}
+                  {taskCodeFor(codes, task, projectKey)}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{task.title}</span>
                 <span className="shrink-0 text-meta font-medium text-destructive tabular-nums">

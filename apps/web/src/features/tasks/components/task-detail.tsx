@@ -14,15 +14,15 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
 import {
   SheetHeader,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { DatePickerField } from "@/components/common/date-picker-field";
+import { SelectField } from "@/components/common/select-field";
+import { TaskPriorityIcon } from "@/components/common/task-priority-icon";
+import { TaskStatusIcon } from "@/components/common/task-status-icon";
 import { useProjectStatuses } from "@/services/statuses.service";
 import { useArchiveTask } from "@/services/tasks.service";
 import { priorities } from "@/constants/task-priorities";
@@ -38,6 +38,8 @@ export function TaskDetail({
   projectKey,
   task,
   parentTask,
+  code,
+  parentCode,
   members,
   membersById,
   updateTask,
@@ -48,6 +50,8 @@ export function TaskDetail({
   projectKey: string;
   task: Task;
   parentTask: Task | null;
+  code?: string;
+  parentCode?: string;
   members: User[];
   membersById: Map<UUID, User>;
   updateTask: (taskId: UUID, changes: TaskUpdate) => void;
@@ -58,9 +62,19 @@ export function TaskDetail({
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? "");
   const prefix = projectKeyPrefix(projectKey).toUpperCase();
-  const key = `${prefix}-${task.task_number}`;
+  const key = code ?? `${prefix}-${task.task_number}`;
   const creator = membersById.get(task.created_by);
   const archiveMutation = useArchiveTask(projectId);
+  const statusOptions = (statusesQuery.data ?? []).map((status) => ({
+    value: status.id,
+    label: status.name,
+    icon: <TaskStatusIcon status={status} />,
+  }));
+  const priorityOptions = priorities.map((priority) => ({
+    value: priority.value,
+    label: priority.label,
+    icon: <TaskPriorityIcon priority={priority.value} />,
+  }));
 
   return (
     <>
@@ -111,7 +125,8 @@ export function TaskDetail({
         />
         {parentTask && (
           <p className="text-sm text-muted-foreground">
-            Công việc cha: {prefix}-{parentTask.task_number} {parentTask.title}
+            Công việc cha: {parentCode ?? `${prefix}-${parentTask.task_number}`}{" "}
+            {parentTask.title}
           </p>
         )}
         </SheetHeader>
@@ -135,7 +150,6 @@ export function TaskDetail({
               label={`Người thực hiện ${key}`}
               value={task.assignee_id ?? ""}
               members={members}
-              membersById={membersById}
               clearable
               onChange={(assigneeId) =>
                 updateTask(task.id, { assignee_id: assigneeId || null })
@@ -149,7 +163,6 @@ export function TaskDetail({
               label={`Người báo cáo ${key}`}
               value={task.reporter_id}
               members={members}
-              membersById={membersById}
               onChange={(reporterId) => {
                 if (reporterId) {
                   updateTask(task.id, { reporter_id: reporterId });
@@ -159,69 +172,65 @@ export function TaskDetail({
           </Field>
 
           <Field orientation="responsive">
-            <FieldLabel htmlFor="task-detail-status">Trạng thái</FieldLabel>
-            <NativeSelect
-              id="task-detail-status"
+            <FieldTitle>Trạng thái</FieldTitle>
+            <SelectField
+              options={statusOptions}
               value={task.status_id}
+              onValueChange={(statusId) => {
+                if (statusId) {
+                  updateTask(task.id, { status_id: statusId });
+                }
+              }}
+              label={`Trạng thái ${key}`}
               className="min-w-0 sm:max-w-64"
-              onChange={(event) =>
-                updateTask(task.id, {
-                  status_id: event.target.value,
-                })
-              }
-            >
-              {(statusesQuery.data ?? []).map((item) => (
-                <NativeSelectOption key={item.id} value={item.id}>
-                  {item.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
-
-          <Field orientation="responsive">
-            <FieldLabel htmlFor="task-detail-priority">Độ ưu tiên</FieldLabel>
-            <NativeSelect
-              id="task-detail-priority"
-              value={task.priority}
-              className="min-w-0 sm:max-w-64"
-              onChange={(event) =>
-                updateTask(task.id, {
-                  priority: event.target.value as TaskPriority,
-                })
-              }
-            >
-              {priorities.map((item) => (
-                <NativeSelectOption key={item.value} value={item.value}>
-                  {item.label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
-
-          <Field orientation="responsive">
-            <FieldLabel htmlFor="task-detail-start">Ngày bắt đầu</FieldLabel>
-            <Input
-              id="task-detail-start"
-              type="date"
-              value={dateInputValue(task.start_at)}
-              className="min-w-0 sm:max-w-64"
-              onChange={(event) =>
-                updateTask(task.id, { start_at: dateValue(event.target.value) })
-              }
             />
           </Field>
 
           <Field orientation="responsive">
-            <FieldLabel htmlFor="task-detail-due">Hạn chót</FieldLabel>
-            <Input
-              id="task-detail-due"
-              type="date"
-              value={dateInputValue(task.due_at)}
-              max={parentTask ? dateInputValue(parentTask.due_at) : undefined}
+            <FieldTitle>Độ ưu tiên</FieldTitle>
+            <SelectField
+              options={priorityOptions}
+              value={task.priority}
+              onValueChange={(priority) => {
+                if (priority) {
+                  updateTask(task.id, {
+                    priority: priority as TaskPriority,
+                  });
+                }
+              }}
+              label={`Độ ưu tiên ${key}`}
               className="min-w-0 sm:max-w-64"
-              onChange={(event) =>
-                updateTask(task.id, { due_at: dateValue(event.target.value) })
+            />
+          </Field>
+
+          <Field orientation="responsive">
+            <FieldTitle>Ngày bắt đầu</FieldTitle>
+            <DatePickerField
+              value={dateInputValue(task.start_at) || null}
+              onChange={(next) =>
+                updateTask(task.id, {
+                  start_at: next ? dateValue(next) : null,
+                })
               }
+              label={`Ngày bắt đầu ${key}`}
+              clearable
+              className="min-w-0 sm:max-w-64"
+            />
+          </Field>
+
+          <Field orientation="responsive">
+            <FieldTitle>Hạn chót</FieldTitle>
+            <DatePickerField
+              value={dateInputValue(task.due_at) || null}
+              onChange={(next) =>
+                updateTask(task.id, {
+                  due_at: next ? dateValue(next) : null,
+                })
+              }
+              label={`Hạn chót ${key}`}
+              max={parentTask ? dateInputValue(parentTask.due_at) : undefined}
+              clearable
+              className="min-w-0 sm:max-w-64"
             />
           </Field>
 
@@ -282,7 +291,11 @@ export function TaskDetail({
         </div>
 
         <Separator />
-        <TaskCollaboration projectId={projectId} task={task} />
+        <TaskCollaboration
+          projectId={projectId}
+          projectKey={projectKey}
+          task={task}
+        />
         <Separator />
         <TaskComments
           projectId={projectId}

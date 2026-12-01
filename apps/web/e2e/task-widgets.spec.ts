@@ -40,17 +40,23 @@ test("liên kết công việc tạo và xoá", async ({ page }) => {
 
   const sheet = await openTaskDetail(page, taskKey("OPR"));
   await sheet
-    .locator("#link-target")
-    .selectOption({ label: "2 · Việc liên kết hai" });
+    .getByRole("combobox", { name: "Công việc liên kết" })
+    .click();
+  await sheet
+    .getByLabel("Tìm công việc theo mã hoặc tên")
+    .fill("OPR-2");
+  await sheet
+    .getByRole("option", { name: /OPR-2 · Việc liên kết hai/ })
+    .click();
   await sheet.getByRole("button", { name: "Thêm liên kết" }).click();
   const links = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Liên kết công việc" }) });
-  await expect(links.getByText(/^Liên quan: 2/)).toBeVisible();
+  await expect(links.getByText(/^Liên quan: OPR-2/)).toBeVisible();
 
   acceptConfirm(page);
   await links.getByRole("button", { name: "Xóa" }).click();
-  await expect(links.getByText(/^Liên quan: 2/)).toHaveCount(0);
+  await expect(links.getByText(/^Liên quan: OPR-2/)).toHaveCount(0);
 });
 
 test("theo dõi công việc còn sau khi mở lại", async ({ page }) => {

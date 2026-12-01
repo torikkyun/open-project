@@ -166,10 +166,14 @@ tr[data-dragging="true"] {
     @apply bg-background text-foreground;
   }
   html {
-    @apply font-sans;
+    @apply bg-background font-sans;
+    color-scheme: light;
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior: none;
+  }
+  .dark {
+    color-scheme: dark;
   }
   /* Chạm không còn double-tap zoom nên click phản hồi ngay. */
   a,

@@ -11,6 +11,7 @@ type Props = {
   statuses: ProjectStatus[];
   projectId: UUID;
   projectKey: string;
+  codes?: Map<UUID, string>;
 };
 
 export function SavedViewLayout(

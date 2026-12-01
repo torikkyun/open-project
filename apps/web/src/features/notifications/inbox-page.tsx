@@ -6,6 +6,8 @@ import {
   useMarkNotificationsRead,
   useNotifications,
 } from "@/services/notifications.service";
+import { useTaskCodes } from "@/services/tasks.service";
+import { taskCodeFor } from "@/utils/task-code";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,12 @@ export function InboxPage() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const query = useNotifications(user?.id, offset, unreadOnly);
   const mutation = useMarkNotificationsRead(user?.id);
+  const codes = useTaskCodes(
+    query.data?.map((item) => ({
+      id: item.project_id,
+      project_key: item.project.project_key,
+    })) ?? [],
+  );
 
   return (
     <main className="h-full overflow-auto p-4 sm:p-6">
@@ -95,7 +103,7 @@ export function InboxPage() {
                     {descriptions[item.type]}
                   </p>
                   <p className="text-sm">
-                    {item.project.project_key}-{item.task.task_number} ·{" "}
+                    {taskCodeFor(codes, item.task, item.project.project_key)} ·{" "}
                     {item.task.title}
                   </p>
                   <p className="text-xs text-muted-foreground">

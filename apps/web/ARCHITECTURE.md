@@ -86,3 +86,9 @@ có bảo vệ. Không chia sẻ cache người dùng giữa request.
 
 shadcn cung cấp component đã được theme; ui-sdk cung cấp hành vi khi phù hợp. Không lồng hai
 primitive tương tác cùng chức năng. Quy tắc thị giác và accessibility nằm trong `DESIGN.md`.
+
+- Ô chọn một giá trị dùng `components/common/select-field.tsx` (bọc ui-sdk Select); chọn ngày
+  dùng `components/common/date-picker-field.tsx` (bọc ui-sdk DatePicker). Không dựng lại popup
+  hoặc dùng native select trong luồng công việc.
+- Icon trạng thái/ưu tiên dùng `task-status-icon.tsx` và `task-priority-icon.tsx` để giữ cùng
+  một cách hiển thị ở Danh sách, Bảng, chi tiết và bộ lọc.

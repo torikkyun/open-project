@@ -74,9 +74,8 @@ test("xoá trạng thái phải chuyển công việc sang trạng thái khác",
 
   await page.getByRole("tab", { name: "Danh sách" }).click();
   const sheet = await openTaskDetail(page, taskKey("OPL"));
-  await sheet
-    .locator("#task-detail-status")
-    .selectOption({ label: "Đang xét" });
+  await sheet.getByRole("combobox", { name: "Trạng thái OPL-1" }).click();
+  await page.getByRole("option", { name: "Đang xét" }).click();
   await closeTaskDetail(page);
 
   await page.getByRole("tab", { name: "Trạng thái và nhãn" }).click();

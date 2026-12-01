@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { UUID } from "@/api/types/common";
 import type { ProjectView, ViewFilters } from "@/api/types/projects";
@@ -8,6 +8,7 @@ import { useAuth } from "@/context/auth-provider";
 import { useProjectLabels } from "@/services/labels.service";
 import { useProjectMembers } from "@/services/members.service";
 import { useProjectStatuses } from "@/services/statuses.service";
+import { useProjectTasks } from "@/services/tasks.service";
 import {
   useCreateView,
   useDeleteView,
@@ -15,6 +16,7 @@ import {
   useUpdateView,
   useViewTasks,
 } from "@/services/views.service";
+import { buildTaskCodes, taskCodeFor } from "@/utils/task-code";
 import { SavedViewActions } from "./components/saved-view-actions";
 import { SavedViewLayout } from "./components/saved-view-layout";
 import { ViewFilterForm } from "./components/view-filter-form";
@@ -42,6 +44,11 @@ export function ProjectViews({
   const labels = useProjectLabels(projectId);
   const members = useProjectMembers(projectId);
   const tasks = useViewTasks({ projectId, filters, viewType, offset });
+  const projectTasks = useProjectTasks(projectId);
+  const codes = useMemo(
+    () => buildTaskCodes(projectTasks.data ?? [], projectKey),
+    [projectTasks.data, projectKey],
+  );
   const createView = useCreateView(projectId);
   const updateView = useUpdateView(projectId);
   const deleteView = useDeleteView(projectId);
@@ -55,6 +62,7 @@ export function ProjectViews({
     labels.error ??
     members.error ??
     tasks.error ??
+    projectTasks.error ??
     writes.map((mutation) => mutation.error).find(Boolean);
 
   function change(next: ViewFilters) {
@@ -139,7 +147,9 @@ export function ProjectViews({
         }}
       />
       <h2 className="font-medium">Kết quả</h2>
-      {tasks.isPending || (viewType === "board" && statuses.isPending) ? (
+      {tasks.isPending ||
+      projectTasks.isPending ||
+      (viewType === "board" && statuses.isPending) ? (
         <p>Đang tải công việc...</p>
       ) : tasks.error || (viewType === "board" && statuses.error) ? null : viewType ===
           "list" && tasks.data?.length === 0 ? (
@@ -153,6 +163,7 @@ export function ProjectViews({
           statuses={statuses.data ?? []}
           projectId={projectId}
           projectKey={projectKey}
+          codes={codes}
         />
       ) : (
         <ul>
@@ -162,7 +173,7 @@ export function ProjectViews({
               className="flex items-center justify-between gap-3 border-b py-3"
             >
               <span>
-                {projectKey}-{task.task_number} · {task.title}
+                {taskCodeFor(codes, task, projectKey)} · {task.title}
                 {task.archived_at ? " (đã lưu trữ)" : ""}
               </span>
               <Button

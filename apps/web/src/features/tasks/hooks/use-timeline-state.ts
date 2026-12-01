@@ -14,6 +14,7 @@ import { useDeferredSearch } from "@/hooks/use-deferred-search";
 import { moveTask } from "../utils/task-list";
 import { useProjectTasks } from "./use-project-tasks";
 import type { TaskListContext } from "../components/task-list-types";
+import { buildTaskCodes } from "@/utils/task-code";
 import { DAY_MS, getTimelineDays, monthSegments, scaleOptions, weekSegments, type TimelineScale } from "../components/timeline/timeline-scale";
 
 export function useTimelineState(projectId: UUID, projectKey: string) {
@@ -32,9 +33,9 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
   const { tasks } = taskData;
 
   const taskGroups = useMemo(() => groupTasks(tasks), [tasks]);
-  const memberItems = useMemo(
-    () => ["", ...taskData.members.map((member) => member.id)],
-    [taskData.members],
+  const taskCodes = useMemo(
+    () => buildTaskCodes(tasks, projectKey),
+    [tasks, projectKey],
   );
   const parentTaskIds = taskGroups.roots
     .filter((task) => taskGroups.children.has(task.id))
@@ -218,8 +219,8 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     byId: taskGroups.byId,
     visibleTasks,
     children: taskGroups.children,
-    memberItems,
     shortProjectKey: keyPrefix,
+    taskCodes,
     newTask: taskData.newTask,
     quickCreateOpen: taskData.quickCreateOpen,
     reorderPending: taskData.reorderPending,
@@ -260,6 +261,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     taskData,
     tasks,
     taskGroups,
+    taskCodes,
     visibleTasks,
     canReorder,
     childrenHidden,

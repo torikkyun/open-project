@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { UUID } from "@/api/types/common";
 import type { LinkKind, Task } from "@/api/types/tasks";
@@ -10,21 +10,24 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+  SelectField,
+  type SelectOption,
+} from "@/components/common/select-field";
 import {
   useCollaborationTasks,
   useCreateTaskLink,
   useDeleteTaskLink,
   useTaskLinks,
 } from "@/services/collaboration.service";
+import { buildTaskCodes, taskCodeFor } from "@/utils/task-code";
 
 export function TaskLinks({
   projectId,
+  projectKey,
   task,
 }: {
   projectId: UUID;
+  projectKey: string;
   task: Task;
 }) {
   const [target, setTarget] = useState("");
@@ -33,8 +36,23 @@ export function TaskLinks({
   const tasks = useCollaborationTasks(projectId);
   const createLink = useCreateTaskLink(projectId, task.id);
   const deleteLink = useDeleteTaskLink(projectId, task.id);
+  const codes = useMemo(
+    () => buildTaskCodes(tasks.data ?? [], projectKey),
+    [tasks.data, projectKey],
+  );
   const busy = createLink.isPending || deleteLink.isPending;
   const error = links.error ?? tasks.error ?? createLink.error ?? deleteLink.error;
+  const targetOptions: SelectOption[] = (tasks.data ?? [])
+    .filter((item) => item.id !== task.id)
+    .map((item) => ({
+      value: item.id,
+      label: `${taskCodeFor(codes, item, projectKey)} · ${item.title}`,
+    }));
+  const kindOptions: SelectOption[] = [
+    { value: "relates", label: "Liên quan" },
+    { value: "blocks", label: "Chặn" },
+    { value: "duplicates", label: "Trùng lặp" },
+  ];
 
   return (
     <section className="flex flex-col gap-3">
@@ -55,7 +73,7 @@ export function TaskLinks({
               : link.kind === "relates"
                 ? "Liên quan"
                 : "Trùng lặp"}
-            : {link.task.task_number} · {link.task.title}
+            : {taskCodeFor(codes, link.task, projectKey)} · {link.task.title}
           </span>
           <Button
             variant="ghost"
@@ -82,35 +100,29 @@ export function TaskLinks({
       >
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="link-target">Công việc liên kết</FieldLabel>
-            <NativeSelect
-              id="link-target"
-              value={target}
-              onChange={(event) => setTarget(event.target.value)}
-            >
-              <NativeSelectOption value="">Chọn công việc</NativeSelectOption>
-              {tasks.data
-                ?.filter((item) => item.id !== task.id)
-                .map((item) => (
-                  <NativeSelectOption key={item.id} value={item.id}>
-                    {item.task_number} · {item.title}
-                  </NativeSelectOption>
-                ))}
-            </NativeSelect>
+            <FieldLabel>Công việc liên kết</FieldLabel>
+            <SelectField
+              options={targetOptions}
+              value={target || null}
+              onValueChange={(next) => setTarget(next ?? "")}
+              label="Công việc liên kết"
+              placeholder="Chọn công việc"
+              searchable
+              searchLabel="Tìm công việc theo mã hoặc tên"
+              className="w-full sm:max-w-80"
+            />
           </Field>
           <Field>
-            <FieldLabel htmlFor="link-kind">Loại liên kết</FieldLabel>
-            <NativeSelect
-              id="link-kind"
+            <FieldLabel>Loại liên kết</FieldLabel>
+            <SelectField
+              options={kindOptions}
               value={kind}
-              onChange={(event) => setKind(event.target.value as LinkKind)}
-            >
-              <NativeSelectOption value="relates">Liên quan</NativeSelectOption>
-              <NativeSelectOption value="blocks">Chặn</NativeSelectOption>
-              <NativeSelectOption value="duplicates">
-                Trùng lặp
-              </NativeSelectOption>
-            </NativeSelect>
+              onValueChange={(next) => {
+                if (next) setKind(next as LinkKind);
+              }}
+              label="Loại liên kết"
+              className="w-full sm:max-w-56"
+            />
           </Field>
           <Button
             type="submit"

@@ -13,6 +13,8 @@ export function TaskDetailSheet({
   projectKey,
   task,
   parentTask,
+  code,
+  parentCode,
   members,
   membersById,
   updateTask,
@@ -23,6 +25,8 @@ export function TaskDetailSheet({
   projectKey: string;
   task: Task | null;
   parentTask: Task | null;
+  code?: string;
+  parentCode?: string;
   members: User[];
   membersById: Map<UUID, User>;
   updateTask: (taskId: UUID, changes: TaskUpdate) => void;
@@ -49,6 +53,8 @@ export function TaskDetailSheet({
               projectKey={projectKey}
               task={task}
               parentTask={parentTask}
+              code={code}
+              parentCode={parentCode}
               members={members}
               membersById={membersById}
               updateTask={updateTask}

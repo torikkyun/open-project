@@ -4,12 +4,13 @@ import {
   Outlet,
   createRootRoute,
   HeadContent,
+  ScriptOnce,
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { AuthProvider } from "@/context/auth-provider";
 import { QueryProvider } from "@/lib/query-client";
-import { applyTheme, onThemeChange, readTheme } from "@/lib/theme";
+import { applyTheme, onThemeChange, readTheme, themeScript } from "@/lib/theme";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -22,13 +23,7 @@ export const Route = createRootRoute({
       },
       {
         name: "theme-color",
-        media: "(prefers-color-scheme: light)",
         content: "#ffffff",
-      },
-      {
-        name: "theme-color",
-        media: "(prefers-color-scheme: dark)",
-        content: "#141417",
       },
       { name: "color-scheme", content: "light dark" },
       { title: "Open Project" },
@@ -39,8 +34,6 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
-  // ponytail: áp theme sau khi mount nên trang nháy sáng lúc tải; thêm script
-  // inline ở head nếu cần hết nháy.
   useEffect(() => {
     applyTheme(readTheme());
     return onThemeChange(() => applyTheme(readTheme()));
@@ -59,11 +52,12 @@ function RootComponent() {
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html>
+    <html lang="vi" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
       <body>
+        <ScriptOnce>{themeScript()}</ScriptOnce>
         {children}
         <Scripts />
       </body>

@@ -17,6 +17,9 @@ vi.mock("@/api/endpoints/notifications", () => ({
   markNotificationRead: mocks.markNotificationRead,
   markAllNotificationsRead: mocks.markAllNotificationsRead,
 }));
+vi.mock("@/services/tasks.service", () => ({
+  useTaskCodes: () => new Map(),
+}));
 vi.mock("@/context/auth-provider", () => ({
   useAuth: () => ({ user: { id: "user" } }),
 }));

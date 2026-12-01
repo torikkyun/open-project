@@ -36,6 +36,7 @@ import { TimelineList } from "./timeline/timeline-list";
 import { TimelineToolbar } from "./timeline/timeline-toolbar";
 import { TimelineFooter } from "./timeline/timeline-footer";
 import { TimelineDragOverlay } from "./timeline/timeline-drag-overlay";
+import { taskCodeFor } from "@/utils/task-code";
 import { TimelineNewTaskRow } from "./timeline/new-task-row";
 import { NewTaskBarRow } from "./timeline/new-task-bar-row";
 import { TimelineErrors } from "./timeline/timeline-errors";
@@ -70,6 +71,7 @@ export function ProjectTimeline({
     taskData,
     tasks,
     taskGroups,
+    taskCodes,
     visibleTasks,
     canReorder,
     childrenHidden,
@@ -205,6 +207,16 @@ export function ProjectTimeline({
         projectKey={keyPrefix}
         task={detailTask}
         parentTask={detailParentTask}
+        code={
+          detailTask
+            ? taskCodeFor(taskCodes, detailTask, keyPrefix)
+            : undefined
+        }
+        parentCode={
+          detailParentTask
+            ? taskCodeFor(taskCodes, detailParentTask, keyPrefix)
+            : undefined
+        }
         members={taskData.members}
         membersById={taskData.membersById}
         updateTask={taskData.updateTask}
@@ -214,6 +226,7 @@ export function ProjectTimeline({
       <TimelineDragOverlay
         activeTask={activeTask}
         keyPrefix={keyPrefix}
+        codes={taskCodes}
         collapsedTasks={collapsedTasks}
         childrenByParent={taskGroups.children}
       />

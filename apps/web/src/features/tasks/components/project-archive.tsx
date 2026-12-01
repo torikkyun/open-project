@@ -1,7 +1,13 @@
+import { useMemo } from "react";
 import type { UUID } from "@/api/types/common";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useArchiveTask, useArchivedTasks } from "@/services/tasks.service";
+import {
+  useArchiveTask,
+  useArchivedTasks,
+  useProjectTasks,
+} from "@/services/tasks.service";
+import { buildTaskCodes, taskCodeFor } from "@/utils/task-code";
 
 export function ProjectArchive({
   projectId,
@@ -11,8 +17,17 @@ export function ProjectArchive({
   projectKey: string;
 }) {
   const query = useArchivedTasks(projectId);
+  const active = useProjectTasks(projectId);
   const restore = useArchiveTask(projectId);
   const archived = query.data ?? [];
+  const codes = useMemo(
+    () =>
+      buildTaskCodes(
+        [...(active.data ?? []), ...archived],
+        projectKey,
+      ),
+    [active.data, archived, projectKey],
+  );
   return (
     <section className="flex flex-col gap-4 overflow-auto p-4">
       <h2 className="font-medium">Công việc đã lưu trữ</h2>
@@ -36,7 +51,7 @@ export function ProjectArchive({
             className="flex items-center justify-between gap-4 border-b py-3"
           >
             <span>
-              {projectKey}-{task.task_number} · {task.title}
+              {taskCodeFor(codes, task, projectKey)} · {task.title}
             </span>
             <Button
               variant="outline"
