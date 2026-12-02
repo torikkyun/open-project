@@ -102,4 +102,9 @@ Những dòng này là mức sàn, không phải tuỳ chọn — chúng quyết
   Danh sách, Bảng) đều mở bằng sheet trượt bên phải** — cùng một cách hiển thị,
   không dùng rail chen vào panel làm hẹp nội dung.
   <!-- 2026-11-29: "hiển thị sheet giống như bên tab danh sách sẽ đẹp hơn" -->
+- **Sheet chi tiết dùng bố cục ngăn kéo**: cột nội dung chính (mô tả, checklist,
+  tệp, liên kết) + rail 320px bên phải với tab **Chi tiết / Trao đổi / Hoạt động**;
+  tiêu đề sửa tại chỗ (Enter lưu, Esc huỷ, không lưu khi Esc). Ở 390px, rail đặt
+  trước nội dung để xem/sửa trường nhanh; tab dính trên khi cuộn.
+  <!-- 2026-12-02: "chốt biến thể Ngăn kéo" (chọn trong 3 hướng prototype) -->
 - Loading, rỗng, lỗi, thiếu quyền và thao tác đang xử lý đều có trạng thái rõ.

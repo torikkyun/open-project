@@ -4,6 +4,7 @@ import type { User } from "@/api/types/users";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { TaskDetail } from "../task-detail";
@@ -42,11 +43,15 @@ export function TaskDetailSheet({
     >
       <SheetContent
         side="right"
-        className="w-full gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+        showCloseButton={false}
+        className="w-full gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl data-[side=right]:lg:max-w-4xl"
       >
         {task && (
           <>
             <SheetTitle className="sr-only">{task.title}</SheetTitle>
+            <SheetDescription className="sr-only">
+              Chi tiết công việc {code ?? task.title}
+            </SheetDescription>
             <TaskDetail
               key={task.id}
               projectId={projectId}
@@ -59,6 +64,7 @@ export function TaskDetailSheet({
               membersById={membersById}
               updateTask={updateTask}
               error={error}
+              onClose={onClose}
             />
           </>
         )}
