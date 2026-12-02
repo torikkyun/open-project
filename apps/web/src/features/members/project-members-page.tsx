@@ -1,126 +1,224 @@
-import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { cn } from "cn";
 
 import type { Project } from "@/api/types/projects";
 import type { UUID } from "@/api/types/common";
+import type { User } from "@/api/types/users";
 import { useAuth } from "@/context/auth-provider";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  SelectField,
-  type SelectOption,
-} from "@/components/common/select-field";
+import { Spinner } from "@/components/ui/spinner";
 import {
   useAddMember,
   useMemberCandidates,
   useProjectMembers,
   useRemoveMember,
 } from "@/services/members.service";
+import { useProjectStatuses } from "@/services/statuses.service";
+import { useProjectTasks } from "@/services/tasks.service";
+import { AddMemberDialog } from "./components/add-member-dialog";
+import { MemberDetail } from "./components/member-detail";
+import { MemberRoster } from "./components/member-roster";
+import { RemoveMemberDialog } from "./components/remove-member-dialog";
+import {
+  buildWorkload,
+  matchesMember,
+  overloadedCount,
+  sortMembers,
+  type MemberWorkload,
+} from "./utils/member-workload";
 
 export function ProjectMembers({ project }: { project: Project }) {
   const { user } = useAuth();
-  const [selected, setSelected] = useState<UUID | null>(null);
-  const isOwner = user?.id === project.owner_id;
+  const canManage = !!user && user.id === project.owner_id;
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<UUID | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<User | null>(null);
+  const detailRef = useRef<HTMLDivElement | null>(null);
 
   const membersQuery = useProjectMembers(project.id);
-  const candidatesQuery = useMemberCandidates(project.id, isOwner);
-  const members = membersQuery.data ?? [];
-  const candidates = candidatesQuery.data ?? [];
-
-  function resetSelection() {
-    setSelected(null);
-  }
-
+  const candidatesQuery = useMemberCandidates(project.id, canManage);
+  const tasksQuery = useProjectTasks(project.id);
+  const statusesQuery = useProjectStatuses(project.id);
   const addMutation = useAddMember(project.id);
   const removeMutation = useRemoveMember(project.id);
-  const error =
-    membersQuery.error ??
-    addMutation.error ??
-    removeMutation.error ??
-    candidatesQuery.error;
-  const candidateOptions: SelectOption[] = candidates.map((candidate) => ({
-    value: candidate.id,
-    label: `${candidate.full_name} · ${candidate.email}`,
-    icon: <UserAvatar user={candidate} />,
-  }));
+
+  const members = useMemo(
+    () => sortMembers(membersQuery.data ?? [], project.owner_id),
+    [membersQuery.data, project.owner_id],
+  );
+  const workloads = useMemo(() => {
+    if (!tasksQuery.data || !statusesQuery.data) return null;
+    return buildWorkload(tasksQuery.data, statusesQuery.data);
+  }, [tasksQuery.data, statusesQuery.data]);
+  const workloadState: "loading" | "ready" | "error" =
+    tasksQuery.error || statusesQuery.error
+      ? "error"
+      : tasksQuery.isPending || statusesQuery.isPending
+        ? "loading"
+        : "ready";
+  const visible = useMemo(
+    () => members.filter((member) => matchesMember(member, query)),
+    [members, query],
+  );
+  const picked = visible.find((member) => member.id === selectedId) ?? null;
+  const detail = picked ?? visible[0] ?? null;
+  const detailWorkload: MemberWorkload | null =
+    detail && workloads
+      ? (workloads.get(detail.id) ?? { open: 0, completed: 0, overloaded: false })
+      : null;
+  const removeWorkload =
+    removeTarget && workloads ? (workloads.get(removeTarget.id)?.open ?? 0) : null;
+  const queryError = membersQuery.error;
+
+  useEffect(() => {
+    if (!picked) return;
+    if (window.innerWidth < 768) {
+      detailRef.current?.focus();
+    }
+  }, [picked]);
+
+  function openAddDialog() {
+    addMutation.reset();
+    setAddOpen(true);
+  }
+
+  function confirmRemove() {
+    if (!removeTarget) return;
+    const target = removeTarget;
+    removeMutation.mutate(target.id, {
+      onSuccess: () => {
+        if (selectedId === target.id) setSelectedId(null);
+        setRemoveTarget(null);
+      },
+    });
+  }
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-auto rounded-lg border bg-background p-3">
-      {isOwner ? (
-        <SelectField
-          options={candidateOptions}
-          value={selected}
-          onValueChange={(id) => {
-            setSelected(id);
-            if (id)
-              addMutation.mutate(id, { onSuccess: resetSelection });
-          }}
-          label="Thêm thành viên vào dự án"
-          placeholder="Thêm thành viên theo tên hoặc email"
-          searchable
-          searchLabel="Tìm thành viên"
-          emptyLabel="Không còn tài khoản nào để thêm."
-          disabled={addMutation.isPending}
-          className="w-full sm:max-w-sm"
-        />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Chỉ chủ sở hữu dự án mới thêm được thành viên.
-        </p>
+    <section
+      aria-label="Thành viên dự án"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
+    >
+      {(queryError || removeMutation.error) && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {(queryError ?? removeMutation.error)?.message}
+          </AlertDescription>
+        </Alert>
       )}
 
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error.message}
-        </p>
-      )}
+      <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border bg-background">
+        {membersQuery.isPending ? (
+          <p className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Spinner />
+            Đang tải thành viên…
+          </p>
+        ) : members.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+            <p className="text-sm font-medium">Chưa có thành viên nào</p>
+            <p className="max-w-64 text-compact text-muted-foreground">
+              Thêm người đầu tiên để cùng làm việc trong dự án này.
+            </p>
+            {canManage && (
+              <Button size="sm" className="mt-1" onClick={openAddDialog}>
+                <Plus aria-hidden="true" />
+                Thêm thành viên
+              </Button>
+            )}
+          </div>
+        ) : (
+          <>
+            <MemberRoster
+              members={visible}
+              total={members.length}
+              ownerId={project.owner_id}
+              activeId={detail?.id ?? null}
+              workloads={workloads}
+              overloadCount={overloadedCount(members, workloads)}
+              query={query}
+              onQueryChange={setQuery}
+              onSelect={setSelectedId}
+              onClearQuery={() => setQuery("")}
+              canManage={canManage}
+              onAdd={openAddDialog}
+            />
 
-      {membersQuery.isPending ? (
-        <p className="text-sm text-muted-foreground">Đang tải thành viên...</p>
-      ) : members.length ? (
-        <ul className="flex flex-col divide-y">
-          {members.map((member) => (
-            <li
-              key={member.id}
-              className="flex min-w-0 items-center gap-3 py-2 first:pt-0"
-            >
-              <UserAvatar user={member} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-medium">
-                  {member.full_name}
-                </span>
-                <span className="truncate text-sm text-muted-foreground">
-                  {member.email}
-                </span>
-              </span>
-              {member.id === project.owner_id ? (
-                <span className="shrink-0 text-sm text-muted-foreground">
-                  Chủ sở hữu
-                </span>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="shrink-0"
-                  aria-label={`Xóa ${member.full_name} khỏi dự án`}
-                  title="Xóa khỏi dự án"
-                  disabled={!isOwner || removeMutation.isPending}
-                  onClick={() =>
-                removeMutation.mutate(member.id, { onSuccess: resetSelection })
-              }
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
+            <div
+              ref={detailRef}
+              tabIndex={-1}
+              role="region"
+              aria-label="Hồ sơ thành viên"
+              className={cn(
+                "min-h-0 flex-1 flex-col overflow-y-auto bg-background md:static md:z-auto",
+                picked
+                  ? "absolute inset-0 z-10 flex motion-safe:animate-in motion-safe:slide-in-from-right-2 motion-safe:duration-200"
+                  : "hidden md:flex",
               )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Chưa có thành viên nào.
-        </p>
-      )}
+            >
+              {detail ? (
+                <MemberDetail
+                  member={detail}
+                  ownerId={project.owner_id}
+                  workload={detailWorkload}
+                  workloadState={workloadState}
+                  canManage={canManage}
+                  removing={
+                    removeMutation.isPending &&
+                    removeMutation.variables === detail.id
+                  }
+                  onBack={() => setSelectedId(null)}
+                  onRemove={() => setRemoveTarget(detail)}
+                />
+              ) : (
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+                  <p className="text-sm font-medium">Không có thành viên phù hợp</p>
+                  <p className="max-w-64 text-compact text-muted-foreground">
+                    Thử tên hoặc email khác để xem hồ sơ thành viên.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-1"
+                    onClick={() => setQuery("")}
+                  >
+                    Xoá tìm kiếm
+                  </Button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <AddMemberDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        candidates={candidatesQuery.data ?? []}
+        loading={candidatesQuery.isPending}
+        error={
+          candidatesQuery.error?.message ?? addMutation.error?.message ?? null
+        }
+        pendingId={addMutation.isPending ? (addMutation.variables ?? null) : null}
+        onAdd={(userId) =>
+          addMutation.mutate(userId, { onSuccess: () => setAddOpen(false) })
+        }
+      />
+
+      <RemoveMemberDialog
+        open={removeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRemoveTarget(null);
+            removeMutation.reset();
+          }
+        }}
+        member={removeTarget}
+        openTasks={removeWorkload}
+        pending={removeMutation.isPending}
+        onConfirm={confirmRemove}
+      />
     </section>
   );
 }
