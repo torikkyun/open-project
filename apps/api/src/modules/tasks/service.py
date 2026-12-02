@@ -49,6 +49,9 @@ from src.modules.tasks.schema import (
 )
 from src.modules.users.models import User
 
+SUBTASK_NUMBER_START = 1_000_000_000
+MAX_TASK_NUMBER = 2_147_483_647
+
 
 def ensure_due_within_parent(
     parent_due_at: datetime | None, due_at: datetime | None
@@ -169,17 +172,39 @@ async def create_task(
     await require_project_user(session, project_id, reporter_id)
 
     project = await session.scalar(
-        select(Project).where(Project.id == project_id).with_for_update()
+        select(Project)
+        .where(Project.id == project_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Dự án không tồn tại")
-    project.next_task_number += 1
-    await session.flush()
+    if parent is None:
+        if project.next_task_number >= SUBTASK_NUMBER_START - 1:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Đã hết số công việc gốc")
+        project.next_task_number += 1
+        task_number = project.next_task_number
+    else:
+        last_child_number = await session.scalar(
+            select(func.max(Task.task_number)).where(
+                Task.project_id == project_id, Task.parent_task_id.is_not(None)
+            )
+        )
+        task_number = (
+            last_child_number + 1
+            if last_child_number is not None
+            else SUBTASK_NUMBER_START
+        )
+        if task_number > MAX_TASK_NUMBER:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Đã hết số công việc con")
+    last_position = await session.scalar(
+        select(func.max(Task.position)).where(Task.project_id == project_id)
+    )
     task = Task(
         project_id=project_id,
         parent_task_id=parent.id if parent else None,
-        task_number=project.next_task_number,
-        position=float(project.next_task_number),
+        task_number=task_number,
+        position=(last_position if last_position is not None else 0) + 1,
         created_by=user.id,
         reporter_id=reporter_id,
         title=body.title,

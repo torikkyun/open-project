@@ -8,6 +8,7 @@ from tests.helpers import (
     add_member,
     create_api_token,
     create_project,
+    create_task,
     status_by_key,
 )
 
@@ -81,6 +82,24 @@ async def test_mcp_jsonrpc_protocol_errors(auth_client):
         )
         assert ping.status_code == 200
         assert ping.json()["result"] == {}
+
+
+async def test_mcp_subtask_key_can_be_resolved(auth_client):
+    _, client = await auth_client("mcp-subtask-number@example.com")
+    project = await create_project(client, key="MCPS")
+    project_id = UUID(project["id"])
+    root = await create_task(client, project_id, title="Root")
+    child = await create_task(
+        client, project_id, title="Child", parent_task_id=root["id"]
+    )
+    token = await create_api_token(client)
+
+    async with mcp_client(token) as mcp:
+        is_error, text = await call_tool(
+            mcp, "get_task", {"project": "MCPS", "task": f"MCPS-{child['task_number']}"}
+        )
+        assert not is_error, text
+        assert json.loads(text)["id"] == child["id"]
 
 
 async def test_mcp_tools_cover_project_task_comment_members(auth_client):

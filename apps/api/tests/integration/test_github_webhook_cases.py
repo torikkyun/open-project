@@ -5,7 +5,7 @@ from uuid import UUID
 
 from httpx import AsyncClient
 
-from tests.helpers import create_project, set_project_github
+from tests.helpers import create_project, create_task, set_project_github
 
 SECRET = "s" * 32
 
@@ -159,3 +159,17 @@ async def test_webhook_opens_edits_and_dedupes_issue(auth_client):
     refreshed = await client.get(f"/api/v1/projects/{project['id']}/tasks/{task['id']}")
     assert refreshed.json()["title"] == "Issue đã sửa"
     assert "Mô tả mới" in refreshed.json()["description"]
+
+
+async def test_webhook_root_number_ignores_subtask(auth_client):
+    _, client = await auth_client("owner-webhook-numbering@example.com")
+    project = await create_project(client, key="WHN")
+    project_id = UUID(project["id"])
+    await set_project_github(client, project_id)
+    root = await create_task(client, project_id, title="Root")
+    await create_task(client, project_id, title="Child", parent_task_id=root["id"])
+
+    assert (await send(client, payload(title="Issue"))).status_code == 204
+    response = await client.get(f"/api/v1/projects/{project_id}/tasks")
+    issue = next(task for task in response.json() if task["title"] == "Issue")
+    assert issue["task_number"] == 2

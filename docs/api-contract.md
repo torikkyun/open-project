@@ -220,8 +220,14 @@ Tạo/sửa: `{ "name": "bug", "color": "#ef4444" }`. Tên trùng trong dự án
 ```
 
 - `status` là key để hiển thị/lọc; `status_id` là khóa để ghi.
-- Mã hiển thị frontend tự ghép `project_key + '-' + task_number` (ví dụ
-  `OP-12`); API không trả trường `identifier`.
+- `task_number` duy nhất trong dự án: công việc gốc dùng dãy 1, 2, 3…
+  (kể cả công việc đã archive; số đã xóa không được dùng lại); công việc con
+  dùng dải riêng từ 1000000000, không tiêu số của công việc gốc. Số con tăng
+  theo thứ tự tạo trong dự án.
+- Frontend ghép mã công việc gốc từ tiền tố rút gọn của `project_key` và
+  `task_number` (ví dụ `OP-12`); mã con ghép mã cha với thứ tự con theo
+  `task_number` (ví dụ `OP-12-1`). API không trả trường `identifier`; thứ tự
+  này có thể thay đổi khi xóa hoặc không tải đủ các công việc con.
 - `priority`: `none`, `low`, `medium`, `high`, `highest`.
 - `archived_at` khác null nghĩa là đã archive.
 
