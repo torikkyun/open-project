@@ -71,7 +71,14 @@ Những dòng này là mức sàn, không phải tuỳ chọn — chúng quyết
 - Command bar phía trên panel: nút tìm kiếm mở palette ⌘K (cmdk), chuông thông
   báo có chấm đếm chưa đọc, một hành động chính duy nhất ("Dự án mới").
 - Tab trong màn dự án là segmented control (nền `muted`, mục đang chọn nền
-  `background` + bóng nhẹ), không dùng gạch chân.
+  `background` + bóng nhẹ), không dùng gạch chân. Ở 390px, dải tab cuộn ngang
+  một hàng (không xuống dòng) để mọi tab vẫn bấm được.
+- **Tab Thành viên là danh bạ master/detail**: danh sách 288px bên trái, hồ sơ
+  bên phải; ở mobile danh sách chiếm toàn bộ và hồ sơ mở thành overlay có nút
+  quay lại. Tải công việc đếm từ việc đang mở (trạng thái chưa `completed`/
+  `canceled`); "quá tải" khi quá 10 việc. Vai trò dự án chỉ có chủ dự án hoặc
+  thành viên — contract chưa có API đổi vai trò thành viên.
+  <!-- 2026-12-02: "biến thể 3 Danh bạ" (người dùng chọn trong 3 hướng prototype) -->
 - Dự án có dải tổng quan dạng chip số (đang thực hiện, đến hạn trong 7 ngày)
   lấy từ dữ liệu thực.
 - Board có cột và card thoáng; card là bề mặt nổi (viền mảnh + bóng) và nhấc
