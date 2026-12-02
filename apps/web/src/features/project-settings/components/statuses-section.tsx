@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from "react";
+import { Plus } from "lucide-react";
 
 import type { UUID } from "@/api/types/common";
 import type { ProjectStatus } from "@/api/types/projects";
+import type { Task } from "@/api/types/tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { toast } from "@/components/ui/toast";
 import {
   useCreateStatus,
   useDeleteStatus,
@@ -17,223 +19,168 @@ import {
   useReorderStatuses,
   useUpdateStatus,
 } from "@/services/statuses.service";
-
-const categories: { value: ProjectStatus["category"]; label: string }[] = [
-  { value: "backlog", label: "Chưa lên kế hoạch" },
-  { value: "unstarted", label: "Chưa bắt đầu" },
-  { value: "started", label: "Đang thực hiện" },
-  { value: "completed", label: "Hoàn thành" },
-  { value: "canceled", label: "Đã hủy" },
-];
+import { StatusRow } from "./status-row";
+import { categories } from "./status-categories";
 
 export function StatusesSection({
   projectId,
   isOwner,
+  tasks,
+  usageReady,
+  refreshUsage,
 }: {
   projectId: UUID;
   isOwner: boolean;
+  tasks: Task[];
+  usageReady: boolean;
+  refreshUsage: () => Promise<Task[]>;
 }) {
-  const [statusName, setStatusName] = useState("");
-  const [statusCategory, setStatusCategory] =
+  const [name, setName] = useState("");
+  const [category, setCategory] =
     useState<ProjectStatus["category"]>("unstarted");
-  const [statusColor, setStatusColor] = useState("#6b7280");
+  const [color, setColor] = useState("#6b7280");
+  const [checking, setChecking] = useState(false);
   const statuses = useProjectStatuses(projectId);
-  const createStatus = useCreateStatus(projectId);
-  const updateStatus = useUpdateStatus(projectId);
-  const deleteStatus = useDeleteStatus(projectId);
-  const reorderStatuses = useReorderStatuses(projectId);
-  const writes = [createStatus, updateStatus, deleteStatus, reorderStatuses];
-  const busy = writes.some((mutation) => mutation.isPending);
-  const error =
-    statuses.error ?? writes.map((mutation) => mutation.error).find(Boolean);
+  const create = useCreateStatus(projectId);
+  const update = useUpdateStatus(projectId);
+  const remove = useDeleteStatus(projectId);
+  const reorder = useReorderStatuses(projectId);
+  const busy =
+    checking ||
+    [create, update, remove, reorder].some((item) => item.isPending);
   const options = statuses.data ?? [];
+  const onError = (error: Error) =>
+    toast.add({
+      title: "Không thể thay đổi trạng thái",
+      description: error.message,
+      type: "error",
+    });
 
-  function reorder(index: number, step: number) {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!name.trim()) return;
+    create.mutate(
+      { name: name.trim(), category, color },
+      {
+        onSuccess: () => setName(""),
+        onError,
+      },
+    );
+  }
+
+  function move(index: number, step: number) {
     const ids = options.map((item) => item.id);
     const next = index + step;
     if (next < 0 || next >= ids.length) return;
     [ids[index], ids[next]] = [ids[next], ids[index]];
-    reorderStatuses.mutate(ids);
+    reorder.mutate(ids, { onError });
   }
 
-  function submitName(
-    event: FormEvent<HTMLFormElement>,
-    apply: (name: string) => void,
-  ) {
-    event.preventDefault();
-    const value = new FormData(event.currentTarget).get("name");
-    if (typeof value === "string" && value.trim()) apply(value.trim());
+  async function deleteItem(status: ProjectStatus) {
+    if (!window.confirm(`Xóa trạng thái "${status.name}"?`)) return;
+    setChecking(true);
+    try {
+      const current = await refreshUsage();
+      if (current.some((task) => task.status_id === status.id)) {
+        toast.add({
+          title: "Không thể xoá trạng thái đang được dùng",
+          type: "error",
+        });
+      } else {
+        remove.mutate({ id: status.id }, { onError });
+      }
+    } catch (error) {
+      onError(
+        error instanceof Error
+          ? error
+          : new Error("Không thể kiểm tra công việc."),
+      );
+    } finally {
+      setChecking(false);
+    }
   }
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-medium">Trạng thái</h2>
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error.message}</AlertDescription>
-        </Alert>
-      )}
+    <section className="flex flex-col gap-4">
+      <div>
+        <h2 className="font-semibold">Trạng thái</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Đổi tên rồi nhấn Enter hoặc rời ô để lưu; dùng nút lên/xuống để đổi
+          thứ tự. Số công việc bao gồm cả việc lưu trữ.
+        </p>
+      </div>
       {!isOwner && (
         <p className="text-sm text-muted-foreground">
           Chỉ chủ dự án có thể thay đổi trạng thái.
         </p>
       )}
-      {statuses.isPending && <p>Đang tải trạng thái...</p>}
-      {options.map((status, index) => (
-        <div
-          key={status.id}
-          className="flex flex-wrap items-center gap-2 border-b py-3"
-        >
-          {isOwner ? (
-            <>
-              <form
-                className="flex flex-wrap items-center gap-2"
-                onSubmit={(event) =>
-                  submitName(event, (name) =>
-                    updateStatus.mutate({ id: status.id, changes: { name } }),
-                  )
-                }
-              >
-                <Input
-                  name="name"
-                  aria-label={`Tên trạng thái ${status.name}`}
-                  defaultValue={status.name}
-                  required
-                  maxLength={100}
-                />
-                <Button type="submit" variant="outline" disabled={busy}>
-                  Lưu tên
-                </Button>
-              </form>
-              <NativeSelect
-                aria-label={`Nhóm trạng thái ${status.name}`}
-                value={status.category}
-                disabled={busy}
-                onChange={(event) => {
-                  const category = event.target
-                    .value as ProjectStatus["category"];
-                  updateStatus.mutate({
-                    id: status.id,
-                    changes: { category },
-                  });
-                }}
-              >
-                {categories.map((category) => (
-                  <NativeSelectOption key={category.value} value={category.value}>
-                    {category.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              <Input
-                type="color"
-                aria-label={`Màu trạng thái ${status.name}`}
-                value={status.color}
-                disabled={busy}
-                onChange={(event) => {
-                  const color = event.target.value;
-                  updateStatus.mutate({
-                    id: status.id,
-                    changes: { color },
-                  });
-                }}
-                className="w-12"
-              />
-              <Button
-                variant="outline"
-                disabled={index === 0 || busy}
-                aria-label={`Đưa ${status.name} lên`}
-                onClick={() => reorder(index, -1)}
-              >
-                Lên
-              </Button>
-              <Button
-                variant="outline"
-                disabled={index === options.length - 1 || busy}
-                aria-label={`Đưa ${status.name} xuống`}
-                onClick={() => reorder(index, 1)}
-              >
-                Xuống
-              </Button>
-              <NativeSelect
-                aria-label={`Chuyển công việc của ${status.name} sang`}
-                defaultValue=""
-                id={`move-${status.id}`}
-              >
-                <NativeSelectOption value="">Không chuyển</NativeSelectOption>
-                {options
-                  .filter((item) => item.id !== status.id)
-                  .map((item) => (
-                    <NativeSelectOption key={item.id} value={item.id}>
-                      {item.name}
-                    </NativeSelectOption>
-                  ))}
-              </NativeSelect>
-              <Button
-                variant="destructive"
-                disabled={busy}
-                onClick={() => {
-                  const select = document.getElementById(
-                    `move-${status.id}`,
-                  ) as HTMLSelectElement | null;
-                  const moveTo = select?.value || undefined;
-                  if (
-                    window.confirm(
-                      `Xóa trạng thái "${status.name}"${moveTo ? " và chuyển công việc sang trạng thái đã chọn" : ""}?`,
-                    )
-                  )
-                    deleteStatus.mutate({ id: status.id, moveTo });
-                }}
-              >
-                Xóa
-              </Button>
-            </>
-          ) : (
-            <p>
-              {status.name} ·{" "}
-              {
-                categories.find((category) => category.value === status.category)
-                  ?.label
+      {statuses.error && (
+        <Alert variant="destructive">
+          <AlertDescription>{statuses.error.message}</AlertDescription>
+        </Alert>
+      )}
+      {statuses.isPending && (
+        <p className="text-sm text-muted-foreground">Đang tải trạng thái...</p>
+      )}
+      {statuses.data && options.length === 0 && (
+        <p className="text-sm text-muted-foreground">Chưa có trạng thái nào.</p>
+      )}
+      {statuses.data && (
+        <div className="overflow-hidden rounded-xl border">
+          <div className="hidden grid-cols-[minmax(190px,1.4fr)_minmax(150px,1fr)_112px_144px] gap-3 border-b bg-muted/50 px-4 py-3 text-xs font-medium text-muted-foreground sm:grid">
+            <span>TÊN TRẠNG THÁI</span>
+            <span>NHÓM</span>
+            <span>ĐANG DÙNG</span>
+            <span className="text-right">THỨ TỰ</span>
+          </div>
+          {options.map((status, index) => (
+            <StatusRow
+              key={status.id}
+              status={status}
+              count={
+                tasks.filter((task) => task.status_id === status.id).length
               }
-            </p>
-          )}
-        </div>
-      ))}
-      {isOwner && (
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (statusName.trim())
-              createStatus.mutate(
-                {
-                  name: statusName.trim(),
-                  category: statusCategory,
-                  color: statusColor,
-                },
-                { onSuccess: () => setStatusName("") },
-              );
-          }}
-        >
-          <FieldGroup className="flex flex-wrap flex-row items-end">
-            <Field className="w-auto">
-              <FieldLabel htmlFor="status-name">Tên trạng thái mới</FieldLabel>
+              usageReady={usageReady}
+              canEdit={isOwner}
+              busy={busy}
+              index={index}
+              total={options.length}
+              onMove={(step) => move(index, step)}
+              onDelete={() => void deleteItem(status)}
+              onUpdate={async (changes) => {
+                try {
+                  await update.mutateAsync({ id: status.id, changes });
+                  return true;
+                } catch (error) {
+                  onError(
+                    error instanceof Error
+                      ? error
+                      : new Error("Không thể cập nhật."),
+                  );
+                  return false;
+                }
+              }}
+            />
+          ))}
+          {isOwner && (
+            <form
+              onSubmit={submit}
+              className="flex flex-wrap items-center gap-2 border-t bg-muted/30 p-3"
+            >
               <Input
-                id="status-name"
-                value={statusName}
+                aria-label="Tên trạng thái mới"
+                placeholder="Tên trạng thái mới"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
                 maxLength={100}
-                onChange={(event) => setStatusName(event.target.value)}
                 required
+                className="min-w-40 flex-1"
               />
-            </Field>
-            <Field className="w-auto">
-              <FieldLabel htmlFor="status-category">Nhóm</FieldLabel>
               <NativeSelect
-                id="status-category"
-                value={statusCategory}
+                aria-label="Nhóm trạng thái mới"
+                value={category}
                 onChange={(event) =>
-                  setStatusCategory(
-                    event.target.value as ProjectStatus["category"],
-                  )
+                  setCategory(event.target.value as ProjectStatus["category"])
                 }
               >
                 {categories.map((item) => (
@@ -242,21 +189,20 @@ export function StatusesSection({
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-            </Field>
-            <Field className="w-auto">
-              <FieldLabel htmlFor="status-color">Màu</FieldLabel>
               <Input
-                id="status-color"
                 type="color"
-                value={statusColor}
-                onChange={(event) => setStatusColor(event.target.value)}
+                aria-label="Màu trạng thái mới"
+                value={color}
+                onChange={(event) => setColor(event.target.value)}
+                className="w-12"
               />
-            </Field>
-            <Button type="submit" disabled={busy || !statusName.trim()}>
-              Thêm trạng thái
-            </Button>
-          </FieldGroup>
-        </form>
+              <Button type="submit" disabled={busy || !name.trim()}>
+                <Plus data-icon="inline-start" />
+                Thêm trạng thái
+              </Button>
+            </form>
+          )}
+        </div>
       )}
     </section>
   );
