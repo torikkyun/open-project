@@ -1,11 +1,18 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import type { UUID } from "@/api/types/common";
 import type { Task } from "@/api/types/tasks";
 import { groupTasks } from "../utils/task";
 import { projectKeyPrefix } from "@/utils/project-key";
 import { useDeferredSearch } from "@/hooks/use-deferred-search";
-import { moveTask } from "../utils/task-list";
+import { moveSelectedTasks, moveTask } from "../utils/task-list";
+import {
+  collapsibleTaskIds,
+  draftPositionFor,
+  hiddenChildIdFor,
+  matchesTaskSearch,
+  visibleTaskRows,
+} from "../utils/task-view";
 import { useProjectTasks } from "./use-project-tasks";
 import type { TaskListContext } from "../components/task-list-types";
 import { buildTaskCodes } from "@/utils/task-code";
@@ -19,6 +26,7 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [detailTaskId, setDetailTaskId] = useState<UUID | null>(null);
   const [dragRevision, setDragRevision] = useState(0);
+  const [dragError, setDragError] = useState("");
 
   const tasks = useProjectTasks(projectId);
   const taskGroups = useMemo(() => groupTasks(tasks.tasks), [tasks.tasks]);
@@ -27,36 +35,20 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
     [tasks.tasks, projectKey],
   );
   const shortProjectKey = projectKeyPrefix(projectKey);
-  const parentTaskIds = taskGroups.roots
-    .filter((task) => taskGroups.children.has(task.id))
-    .map((task) => task.id);
+  const parentTaskIds = collapsibleTaskIds(taskGroups);
   const allTasksCollapsed =
     parentTaskIds.length > 0 &&
     parentTaskIds.every((taskId) => collapsedTasks[taskId]);
   const normalizedSearch = useDeferredSearch(search);
   const visibleTasks = useMemo(() => {
     const matches = (task: Task) =>
-      (!normalizedSearch ||
-        task.title.toLocaleLowerCase().includes(normalizedSearch)) &&
+      matchesTaskSearch(task, normalizedSearch) &&
       (statusFilter === "all" || task.status_id === statusFilter) &&
       (assigneeFilter === "all" ||
         (assigneeFilter === "unassigned"
           ? task.assignee_id === null
           : task.assignee_id === assigneeFilter));
-    const result: Task[] = [];
-    for (const root of taskGroups.roots) {
-      const matchingChildren = (taskGroups.children.get(root.id) ?? []).filter(
-        matches,
-      );
-      if (matches(root) || matchingChildren.length) result.push(root);
-      if (
-        (matches(root) || matchingChildren.length) &&
-        !collapsedTasks[root.id]
-      ) {
-        result.push(...matchingChildren);
-      }
-    }
-    return result;
+    return visibleTaskRows(taskGroups, matches, normalizedSearch ? {} : collapsedTasks);
   }, [
     taskGroups,
     normalizedSearch,
@@ -66,6 +58,13 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
   ]);
   const canReorder =
     !normalizedSearch && statusFilter === "all" && assigneeFilter === "all";
+  useEffect(() => {
+    const visible = new Set(visibleTasks.map((task) => task.id));
+    setRowSelection((selected) => {
+      const entries = Object.entries(selected).filter(([id]) => visible.has(id));
+      return entries.length === Object.keys(selected).length ? selected : Object.fromEntries(entries);
+    });
+  }, [visibleTasks]);
 
   function toggleAllTasks() {
     if (allTasksCollapsed) {
@@ -78,19 +77,19 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
   }
 
   function startTaskBetween(task: Task, nextTask?: Task) {
-    const parentTaskId =
-      nextTask?.parent_task_id === task.id
-        ? task.id
-        : nextTask?.parent_task_id === task.parent_task_id
-          ? task.parent_task_id
-          : null;
+    if (nextTask?.parent_task_id === task.id) {
+      nextTask = visibleTasks.slice(visibleTasks.indexOf(nextTask)).find(
+        (item) => item.parent_task_id !== task.id,
+      );
+    }
+    const siblings = task.parent_task_id
+      ? taskGroups.children.get(task.parent_task_id) ?? []
+      : taskGroups.roots;
+    const index = siblings.findIndex((item) => item.id === task.id);
     tasks.setNewTask({
-      parentTaskId,
-      ...(nextTask &&
-      (nextTask.parent_task_id === parentTaskId ||
-        nextTask.parent_task_id === task.id)
-        ? { insertBeforeTaskId: nextTask.id }
-        : {}),
+      ...draftPositionFor(task, nextTask, taskGroups.byId),
+      insertBeforeTaskId: index >= 0 ? siblings[index + 1]?.id : undefined,
+      displayBeforeTaskId: nextTask?.id,
       title: "",
       assigneeId: "",
       reporterId: "",
@@ -112,6 +111,7 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
   }
 
   function handleTaskDrop(draggedId: string, targetIndex: number) {
+    setDragError("");
     if (!canReorder) return;
     const draggedTask = tasks.tasks.find((task) => task.id === draggedId);
     if (!draggedTask) return;
@@ -127,15 +127,22 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
     ) {
       return;
     }
-    const orderedTasks = moveTask(siblings, from, targetIndex);
+    const selected = visibleTasks.filter((task) => rowSelection[task.id]);
+    if (rowSelection[draggedId] && selected.some((task) => task.parent_task_id !== draggedTask.parent_task_id)) {
+      setDragError("Chỉ có thể di chuyển cùng lúc các công việc cùng cấp và cùng công việc cha.");
+      return;
+    }
+    const orderedTasks = rowSelection[draggedId]
+      ? moveSelectedTasks(siblings, new Set(selected.map((task) => task.id)), from, targetIndex)
+      : moveTask(siblings, from, targetIndex);
     tasks.reorderMutation.mutate({
       parent_task_id: draggedTask.parent_task_id,
       task_ids: orderedTasks.map((item) => item.id),
     });
   }
 
-  const childrenHidden =
-    activeTask !== null && activeTask.parent_task_id === null;
+  const hiddenChildId = hiddenChildIdFor(activeTask);
+  const childrenHidden = hiddenChildId !== null;
 
   const ctxRef = useRef<TaskListContext>(null!);
   ctxRef.current = {
@@ -161,6 +168,7 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
     setNewTask: tasks.setNewTask,
     openTaskDetail: setDetailTaskId,
     updateTask: tasks.updateTask,
+    updateTaskAsync: tasks.updateTaskAsync,
     toggleAllTasks,
     childrenHidden,
   };
@@ -184,10 +192,11 @@ export function useTaskListState(projectId: UUID, projectKey: string) {
     detailTaskId,
     setDetailTaskId,
     dragRevision,
+    dragError,
     setDragRevision,
     visibleTasks,
     canReorder,
-    childrenHidden,
+    hiddenChildId,
     submitNewTask,
     submitQuickTask,
     startTaskBetween,

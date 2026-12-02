@@ -5,7 +5,8 @@ import type { ProjectStatus } from "@/api/types/projects";
 import type { Task } from "@/api/types/tasks";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { TaskDraft } from "../task-list-types";
-import { DAY_MS, barClass, dateText, dayLabel, getTimelineDays, monthSegments, taskDate, type TimelineScale } from "./timeline-scale";
+import { getTimelineDays, dayLabel, dateText, monthSegments, type TimelineScale } from "./timeline-scale";
+import { TimelineBar } from "./timeline-bar";
 
 type Timeline = ReturnType<typeof getTimelineDays>;
 type Segment = ReturnType<typeof monthSegments>[number];
@@ -23,6 +24,7 @@ export function TimelineTrack({
   statuses,
   newTask,
   newTaskBarRow,
+  onOpenTask,
 }: {
   timeline: Timeline;
   segments: Segment[];
@@ -36,6 +38,7 @@ export function TimelineTrack({
   statuses: ProjectStatus[];
   newTask: TaskDraft | null;
   newTaskBarRow: ReactNode;
+  onOpenTask: (taskId: Task["id"]) => void;
 }) {
   return (
             <div className="shrink-0 grow" style={{ width: timelineWidth }}>
@@ -67,10 +70,12 @@ export function TimelineTrack({
                           {segments.map((segment) => (
                             <div
                               key={segment.key}
-                              className="truncate border-r border-l border-border/30 px-1.5 text-meta text-muted-foreground first:border-l-0"
+                              className="border-r border-l border-border/30 text-meta text-muted-foreground first:border-l-0"
                               style={{ gridColumn: `span ${segment.count}` }}
                             >
-                              {segment.label}
+                              <span className="sticky left-56 inline-block max-w-full truncate px-1.5 sm:left-80">
+                                {segment.label}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -80,7 +85,17 @@ export function TimelineTrack({
                             gridTemplateColumns: `repeat(${timeline.days.length}, ${dayWidth}px)`,
                           }}
                         >
-                          {timeline.days.map((day) => {
+                          {scale === "quarters" ? monthSegments(timeline.days).map((segment) => (
+                            <div
+                              key={segment.key}
+                              className="border-l border-border/20 text-meta text-muted-foreground first:border-l-0"
+                              style={{ gridColumn: `span ${segment.count}` }}
+                            >
+                              <span className="sticky left-56 inline-block max-w-full truncate px-1.5 sm:left-80">
+                                {segment.label.replace(/\s+\d{4}$/, "")}
+                              </span>
+                            </div>
+                          )) : timeline.days.map((day) => {
                             const isToday =
                               day.getTime() === timeline.today.getTime();
                             const weekend =
@@ -110,41 +125,13 @@ export function TimelineTrack({
                 </TableHeader>
                 <TableBody>
                   {displayedRows.map((task) => {
-                    const start = taskDate(task.start_at);
-                    const due = taskDate(task.due_at);
-                    const hasBar =
-                      start !== null && due !== null && due >= start;
-                    const clippedStart =
-                      start && start < timeline.first ? timeline.first : start;
-                    const clippedDue =
-                      due && due >= timeline.end
-                        ? new Date(timeline.end.getTime() - DAY_MS)
-                        : due;
-                    const barLeft = clippedStart
-                      ? Math.max(
-                          0,
-                          (clippedStart.getTime() - timeline.first.getTime()) /
-                            DAY_MS,
-                        ) * dayWidth
-                      : 0;
-                    const barWidth =
-                      clippedStart && clippedDue
-                        ? Math.max(
-                            dayWidth,
-                            ((clippedDue.getTime() - clippedStart.getTime()) /
-                              DAY_MS +
-                              1) *
-                              dayWidth,
-                          )
-                        : 0;
                     const category = statuses.find(
                       (status) => status.id === task.status_id,
                     )?.category;
-                    const labelInside = barWidth >= 200;
 
                     return (
                       <Fragment key={task.id}>
-                        {newTask?.insertBeforeTaskId === task.id &&
+                        {newTask?.displayBeforeTaskId === task.id &&
                           newTaskBarRow}
                         <TableRow className="h-task-row">
                           <TableCell
@@ -165,50 +152,20 @@ export function TimelineTrack({
                                 todayOffset < timeline.days.length && (
                                   <span
                                     aria-hidden="true"
-                                    className="absolute -inset-y-2 z-10 w-px bg-primary/35"
+                                    className="pointer-events-none absolute -inset-y-2 z-10 w-px bg-primary/35"
                                     style={{
                                       left: (todayOffset + 0.5) * dayWidth,
                                     }}
                                   />
                                 )}
-                              {hasBar &&
-                                start &&
-                                due &&
-                                clippedStart &&
-                                clippedDue &&
-                                clippedDue >= timeline.first &&
-                                clippedStart < timeline.end && (
-                                  <>
-                                    <span
-                                      role="img"
-                                      aria-label={`${task.title}: ${dateText(start)} - ${dateText(due)}`}
-                                      title={`${dateText(start)} - ${dateText(due)}`}
-                                      className={cn(
-                                        "absolute top-1/2 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md px-2 text-meta font-medium shadow-card ring-1",
-                                        category === "started"
-                                          ? "text-primary-foreground"
-                                          : "text-foreground/75",
-                                        barClass(category),
-                                      )}
-                                      style={{ left: barLeft, width: barWidth }}
-                                    >
-                                      {labelInside ? (
-                                        <span className="truncate">
-                                          {task.title}
-                                        </span>
-                                      ) : null}
-                                    </span>
-                                    {!labelInside ? (
-                                      <span
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 max-w-56 -translate-y-1/2 truncate text-meta text-foreground/65"
-                                        style={{ left: barLeft + barWidth + 8 }}
-                                      >
-                                        {task.title}
-                                      </span>
-                                    ) : null}
-                                  </>
-                                )}
+                              <TimelineBar
+                                task={task}
+                                first={timeline.first}
+                                end={timeline.end}
+                                dayWidth={dayWidth}
+                                category={category}
+                                onOpen={() => onOpenTask(task.id)}
+                              />
                             </div>
                           </TableCell>
                         </TableRow>
@@ -216,10 +173,10 @@ export function TimelineTrack({
                     );
                   })}
                   {newTask &&
-                    (!newTask.insertBeforeTaskId ||
+                    (!newTask.displayBeforeTaskId ||
                       !displayedRows.some(
                         (task) =>
-                          task.id === newTask?.insertBeforeTaskId,
+                          task.id === newTask?.displayBeforeTaskId,
                       )) &&
                     newTaskBarRow}
                   {displayedRows.length === 0 && !newTask && (

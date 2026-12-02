@@ -106,7 +106,7 @@ export function ProjectPage({ projectId }: { projectId: UUID }) {
       <ProjectFocus projectId={project.id} />
 
       <Tabs defaultValue="list" className="min-h-0 min-w-0 flex-1 gap-2">
-        <TabsList className="h-auto! max-w-full shrink-0 flex-nowrap gap-y-0.5 overflow-x-auto overflow-y-hidden [&>[data-slot=tabs-trigger]]:h-7 [&>[data-slot=tabs-trigger]]:flex-none sm:flex-wrap sm:overflow-visible">
+        <TabsList className="h-auto! max-w-full shrink-0 snap-x flex-nowrap justify-start gap-y-0.5 overflow-x-auto overflow-y-hidden [&>[data-slot=tabs-trigger]]:h-7 [&>[data-slot=tabs-trigger]]:flex-none [&>[data-slot=tabs-trigger]]:snap-start sm:flex-wrap sm:justify-center sm:overflow-visible">
           {projectTabs.map(({ value, label, icon: Icon }) => (
             <TabsTrigger key={value} value={value}>
               <Icon aria-hidden="true" />

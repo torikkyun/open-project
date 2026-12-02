@@ -34,13 +34,15 @@ import { QueryMessage } from "@/components/common/query-message";
 import { TimelineTrack } from "./timeline/timeline-track";
 import { TimelineList } from "./timeline/timeline-list";
 import { TimelineToolbar } from "./timeline/timeline-toolbar";
-import { TimelineFooter } from "./timeline/timeline-footer";
+import { QuickCreateFooter } from "./list/quick-create-footer";
 import { TimelineDragOverlay } from "./timeline/timeline-drag-overlay";
 import { taskCodeFor } from "@/utils/task-code";
 import { TimelineNewTaskRow } from "./timeline/new-task-row";
 import { NewTaskBarRow } from "./timeline/new-task-bar-row";
 import { TimelineErrors } from "./timeline/timeline-errors";
 import { TimelineDetailSheet } from "./timeline/timeline-detail-sheet";
+import { TaskBulkActions } from "./task-bulk-actions";
+import { TimelineLegend } from "./timeline/timeline-legend";
 
 export function ProjectTimeline({
   projectId,
@@ -66,6 +68,7 @@ export function ProjectTimeline({
     detailTaskId,
     setDetailTaskId,
     dragRevision,
+    dragError,
     setDragRevision,
     scrollRef,
     taskData,
@@ -74,7 +77,7 @@ export function ProjectTimeline({
     taskCodes,
     visibleTasks,
     canReorder,
-    childrenHidden,
+    hiddenChildId,
     displayedRows,
     timeline,
     dayWidth,
@@ -92,7 +95,7 @@ export function ProjectTimeline({
     segments,
   } = useTimelineState(projectId, projectKey);
 
-  const { columns, table, tableOrderKey, headerRows } = useTimelineTable({
+  const { columns, table, headerRows } = useTimelineTable({
     ctxRef,
     visibleTasks,
     rowSelection,
@@ -155,6 +158,15 @@ export function ProjectTimeline({
         />
 
         <TimelineErrors tasks={taskData} />
+        <TimelineLegend tasks={visibleTasks} onOpenTask={setDetailTaskId} />
+        <TaskBulkActions
+          projectId={projectId}
+          tasks={visibleTasks.filter((task) => rowSelection[task.id])}
+          statuses={taskData.statuses}
+          members={taskData.members}
+          setSelection={setRowSelection}
+        />
+        {dragError && <p className="text-sm text-destructive" role="alert">{dragError}</p>}
 
         <div
           ref={scrollRef}
@@ -164,7 +176,6 @@ export function ProjectTimeline({
             <TimelineList
               taskData={taskData}
               table={table}
-              tableOrderKey={tableOrderKey}
               dragRevision={dragRevision}
               headerRows={headerRows}
               columns={columns}
@@ -172,7 +183,7 @@ export function ProjectTimeline({
               taskGroups={taskGroups}
               activeTask={activeTask}
               canReorder={canReorder}
-              childrenHidden={childrenHidden}
+              hiddenChildId={hiddenChildId}
               newTaskRow={newTaskRow}
               startTaskBetween={startTaskBetween}
             />
@@ -190,14 +201,16 @@ export function ProjectTimeline({
               statuses={taskData.statuses}
               newTask={taskData.newTask}
               newTaskBarRow={timelineNewTaskRow}
+              onOpenTask={setDetailTaskId}
             />
           </div>
         </div>
 
-        <TimelineFooter
+        <QuickCreateFooter
           tasks={taskData}
           visibleCount={visibleTasks.length}
-          selectedCount={Object.keys(rowSelection).length}
+          filtered={Boolean(search.trim()) || assigneeFilter !== "all" || statusFilter !== "all"}
+          selectedCount={visibleTasks.filter((task) => rowSelection[task.id]).length}
           onSubmit={submitQuickTask}
         />
         </section>

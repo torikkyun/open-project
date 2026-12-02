@@ -11,11 +11,19 @@ import type { Task } from "@/api/types/tasks";
 import { groupTasks } from "../utils/task";
 import { projectKeyPrefix } from "@/utils/project-key";
 import { useDeferredSearch } from "@/hooks/use-deferred-search";
-import { moveTask } from "../utils/task-list";
+import { moveSelectedTasks, moveTask } from "../utils/task-list";
+import {
+  collapsibleTaskIds,
+  displayedRowsFor,
+  draftPositionFor,
+  hiddenChildIdFor,
+  matchesTaskSearch,
+  visibleTaskRows,
+} from "../utils/task-view";
 import { useProjectTasks } from "./use-project-tasks";
 import type { TaskListContext } from "../components/task-list-types";
 import { buildTaskCodes } from "@/utils/task-code";
-import { DAY_MS, getTimelineDays, monthSegments, scaleOptions, weekSegments, type TimelineScale } from "../components/timeline/timeline-scale";
+import { DAY_MS, getTimelineDays, monthSegments, quarterSegments, scaleOptions, timelineGrid, weekSegments, type TimelineScale } from "../components/timeline/timeline-scale";
 
 export function useTimelineState(projectId: UUID, projectKey: string) {
   const [scale, setScale] = useState<TimelineScale>("weeks");
@@ -27,6 +35,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [detailTaskId, setDetailTaskId] = useState<UUID | null>(null);
   const [dragRevision, setDragRevision] = useState(0);
+  const [dragError, setDragError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const taskData = useProjectTasks(projectId);
@@ -37,9 +46,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     () => buildTaskCodes(tasks, projectKey),
     [tasks, projectKey],
   );
-  const parentTaskIds = taskGroups.roots
-    .filter((task) => taskGroups.children.has(task.id))
-    .map((task) => task.id);
+  const parentTaskIds = collapsibleTaskIds(taskGroups);
   const allTasksCollapsed =
     parentTaskIds.length > 0 &&
     parentTaskIds.every((taskId) => collapsedTasks[taskId]);
@@ -47,27 +54,13 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
   const normalizedSearch = useDeferredSearch(search);
   const visibleTasks = useMemo(() => {
     const matches = (task: Task) =>
-      (!normalizedSearch ||
-        task.title.toLocaleLowerCase().includes(normalizedSearch)) &&
+      matchesTaskSearch(task, normalizedSearch) &&
       (statusFilter === "all" || task.status_id === statusFilter) &&
       (assigneeFilter === "all" ||
         (assigneeFilter === "unassigned"
           ? task.assignee_id === null
           : task.assignee_id === assigneeFilter));
-    const result: Task[] = [];
-    for (const root of taskGroups.roots) {
-      const matchingChildren = (taskGroups.children.get(root.id) ?? []).filter(
-        matches,
-      );
-      if (matches(root) || matchingChildren.length) result.push(root);
-      if (
-        (matches(root) || matchingChildren.length) &&
-        !collapsedTasks[root.id]
-      ) {
-        result.push(...matchingChildren);
-      }
-    }
-    return result;
+    return visibleTaskRows(taskGroups, matches, normalizedSearch ? {} : collapsedTasks);
   }, [
     taskGroups,
     normalizedSearch,
@@ -78,39 +71,22 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
 
   const canReorder =
     !normalizedSearch && statusFilter === "all" && assigneeFilter === "all";
-  const childrenHidden =
-    activeTask !== null && activeTask.parent_task_id === null;
-  const displayedRows = childrenHidden
-    ? visibleTasks.filter((task) => task.parent_task_id !== activeTask!.id)
-    : visibleTasks;
+  useEffect(() => {
+    const visible = new Set(visibleTasks.map((task) => task.id));
+    setRowSelection((selected) => {
+      const entries = Object.entries(selected).filter(([id]) => visible.has(id));
+      return entries.length === Object.keys(selected).length ? selected : Object.fromEntries(entries);
+    });
+  }, [visibleTasks]);
+  const hiddenChildId = hiddenChildIdFor(activeTask);
+  const childrenHidden = hiddenChildId !== null;
+  const displayedRows = displayedRowsFor(visibleTasks, hiddenChildId);
 
   const timeline = useMemo(() => getTimelineDays(tasks, scale), [tasks, scale]);
   const dayWidth =
     scaleOptions.find((option) => option.value === scale)?.dayWidth ?? 40;
   const timelineWidth = timeline.days.length * dayWidth;
-  const firstWeekOffset = timeline.days.findIndex(
-    (day) => day.getUTCDay() === 1,
-  );
-  const gridStyle = {
-    backgroundImage:
-      "linear-gradient(to right, var(--border) 1px, transparent 1px)",
-    backgroundSize: `${dayWidth * 7}px 100%`,
-    backgroundPositionX: `${Math.max(0, firstWeekOffset) * dayWidth}px`,
-  };
-  // Cột cuối tuần vẽ bằng nền lặp 7 ngày thay vì một phần tử cho mỗi ngày: ít
-  // node hơn nhiều nên mỗi khung hình lăn chuột chỉ phải tô vài dải nền.
-  const firstWeekendOffset = timeline.days.findIndex(
-    (day) => day.getUTCDay() === 6,
-  );
-  const weekendTint = "color-mix(in oklab, var(--muted) 40%, transparent)";
-  const rowGridStyle =
-    firstWeekendOffset < 0
-      ? gridStyle
-      : {
-          backgroundImage: `${gridStyle.backgroundImage}, repeating-linear-gradient(to right, ${weekendTint} 0, ${weekendTint} ${dayWidth * 2}px, transparent ${dayWidth * 2}px, transparent ${dayWidth * 7}px)`,
-          backgroundSize: `${dayWidth * 7}px 100%, ${dayWidth * 7}px 100%`,
-          backgroundPositionX: `${Math.max(0, firstWeekOffset) * dayWidth}px, ${firstWeekendOffset * dayWidth}px`,
-        };
+  const { gridStyle, rowGridStyle } = timelineGrid(timeline.days, dayWidth);
   const keyPrefix = projectKeyPrefix(projectKey);
   const todayOffset = Math.floor(
     (timeline.today.getTime() - timeline.first.getTime()) / DAY_MS,
@@ -119,7 +95,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
   function scrollToToday() {
     scrollRef.current?.scrollTo({
       left: Math.max(0, todayOffset * dayWidth),
-      behavior: "smooth",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
   }
 
@@ -150,19 +126,19 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
   }
 
   function startTaskBetween(task: Task, nextTask?: Task) {
-    const parentTaskId =
-      nextTask?.parent_task_id === task.id
-        ? task.id
-        : nextTask?.parent_task_id === task.parent_task_id
-          ? task.parent_task_id
-          : null;
+    if (nextTask?.parent_task_id === task.id) {
+      nextTask = visibleTasks.slice(visibleTasks.indexOf(nextTask)).find(
+        (item) => item.parent_task_id !== task.id,
+      );
+    }
+    const siblings = task.parent_task_id
+      ? taskGroups.children.get(task.parent_task_id) ?? []
+      : taskGroups.roots;
+    const index = siblings.findIndex((item) => item.id === task.id);
     taskData.setNewTask({
-      parentTaskId,
-      ...(nextTask &&
-      (nextTask.parent_task_id === parentTaskId ||
-        nextTask.parent_task_id === task.id)
-        ? { insertBeforeTaskId: nextTask.id }
-        : {}),
+      ...draftPositionFor(task, nextTask, taskGroups.byId),
+      insertBeforeTaskId: index >= 0 ? siblings[index + 1]?.id : undefined,
+      displayBeforeTaskId: nextTask?.id,
       title: "",
       assigneeId: "",
       reporterId: "",
@@ -179,6 +155,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
   }
 
   function handleTaskDrop(draggedId: string, targetIndex: number) {
+    setDragError("");
     if (!canReorder) return;
     const draggedTask = tasks.find((task) => task.id === draggedId);
     if (!draggedTask) return;
@@ -194,9 +171,17 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     ) {
       return;
     }
+    const selected = visibleTasks.filter((task) => rowSelection[task.id]);
+    if (rowSelection[draggedId] && selected.some((task) => task.parent_task_id !== draggedTask.parent_task_id)) {
+      setDragError("Chỉ có thể di chuyển cùng lúc các công việc cùng cấp và cùng công việc cha.");
+      return;
+    }
+    const orderedTasks = rowSelection[draggedId]
+      ? moveSelectedTasks(siblings, new Set(selected.map((task) => task.id)), from, targetIndex)
+      : moveTask(siblings, from, targetIndex);
     taskData.reorderMutation.mutate({
       parent_task_id: draggedTask.parent_task_id,
-      task_ids: moveTask(siblings, from, targetIndex).map((task) => task.id),
+      task_ids: orderedTasks.map((task) => task.id),
     });
   }
 
@@ -229,15 +214,19 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     setNewTask: taskData.setNewTask,
     openTaskDetail: setDetailTaskId,
     updateTask: taskData.updateTask,
+    updateTaskAsync: taskData.updateTaskAsync,
     toggleAllTasks,
     childrenHidden,
+    hiddenChildId,
   };
 
 
   const segments =
     scale === "weeks"
       ? weekSegments(timeline.days)
-      : monthSegments(timeline.days);
+      : scale === "quarters"
+        ? quarterSegments(timeline.days)
+        : monthSegments(timeline.days);
 
   return {
     scale,
@@ -256,6 +245,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     detailTaskId,
     setDetailTaskId,
     dragRevision,
+    dragError,
     setDragRevision,
     scrollRef,
     taskData,
@@ -264,7 +254,7 @@ export function useTimelineState(projectId: UUID, projectKey: string) {
     taskCodes,
     visibleTasks,
     canReorder,
-    childrenHidden,
+    hiddenChildId,
     displayedRows,
     timeline,
     dayWidth,

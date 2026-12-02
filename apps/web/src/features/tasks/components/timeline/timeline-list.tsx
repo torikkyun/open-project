@@ -6,13 +6,14 @@ import { ProjectTaskTable } from "../task-table";
 import { SortableTimelineRow } from "./sortable-timeline-row";
 import type { TimelineTableState } from "../../hooks/use-timeline-table";
 import type { Task } from "@/api/types/tasks";
+import type { UUID } from "@/api/types/common";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { groupTasks } from "../../utils/task";
+import { isHiddenChild, isOrphanTask } from "../../utils/task-view";
 
 export function TimelineList({
   taskData,
   table,
-  tableOrderKey,
   dragRevision,
   headerRows,
   columns,
@@ -20,13 +21,12 @@ export function TimelineList({
   taskGroups,
   activeTask,
   canReorder,
-  childrenHidden,
+  hiddenChildId,
   newTaskRow,
   startTaskBetween,
 }: {
   taskData: ProjectTasksState;
   table: TimelineTableState["table"];
-  tableOrderKey: string;
   dragRevision: number;
   headerRows: TimelineTableState["headerRows"];
   columns: TimelineTableState["columns"];
@@ -34,18 +34,18 @@ export function TimelineList({
   taskGroups: ReturnType<typeof groupTasks>;
   activeTask: Task | null;
   canReorder: boolean;
-  childrenHidden: boolean;
+  hiddenChildId: UUID | null;
   newTaskRow: React.ReactNode;
   startTaskBetween: (task: Task, nextTask?: Task) => void;
 }) {
   return (
-            <div className="sticky left-0 z-30 w-80 shrink-0 border-r bg-background">
+            <div className="sticky left-0 z-30 w-56 shrink-0 border-r bg-background sm:w-80">
               <ProjectTaskTable
                 containerClassName="min-w-0 overflow-visible"
                 className="min-w-0"
                 headerClassName="h-task-row-head"
                 headerRows={headerRows}
-                bodyKey={`${tableOrderKey}-${dragRevision}`}
+                bodyKey={dragRevision}
                 emptyState={
                   !visibleTasks.length && !taskData.newTask ? (
                     <TableRow>
@@ -61,7 +61,7 @@ export function TimelineList({
               >
                 {table.getRowModel().rows.map((row) => (
                   <Fragment key={row.id}>
-                    {taskData.newTask?.insertBeforeTaskId === row.original.id &&
+                    {taskData.newTask?.displayBeforeTaskId === row.original.id &&
                       newTaskRow}
                     <SortableTimelineRow
                       task={row.original}
@@ -77,14 +77,16 @@ export function TimelineList({
                             )
                       }
                       draggedGroup={activeTask?.id === row.original.id}
-                      hiddenChild={
-                        childrenHidden && row.original.parent_task_id !== null
-                      }
+                      hiddenChild={isHiddenChild(
+                        row.original,
+                        hiddenChildId,
+                      )}
                       disabled={
                         !canReorder ||
                         taskData.reorderPending ||
                         taskData.newTask !== null ||
-                        taskData.quickCreateOpen
+                        taskData.quickCreateOpen ||
+                        isOrphanTask(row.original, taskGroups.byId)
                       }
                     >
                       {(handleRef) =>
@@ -106,7 +108,8 @@ export function TimelineList({
                                     !canReorder ||
                                     taskData.reorderPending ||
                                     taskData.newTask !== null ||
-                                    taskData.quickCreateOpen
+                                    taskData.quickCreateOpen ||
+                                    isOrphanTask(row.original, taskGroups.byId)
                                   }
                                   aria-label={`Di chuyển ${row.original.title}`}
                                   className="flex size-4 touch-none cursor-grab items-center justify-center rounded text-muted-foreground/30 transition-colors hover:text-foreground group-hover/task-row:text-muted-foreground active:cursor-grabbing disabled:cursor-default"
@@ -114,7 +117,7 @@ export function TimelineList({
                                   <GripVertical className="size-4" />
                                 </button>
                                 <table.FlexRender cell={cell} />
-                                {row.index < visibleTasks.length - 1 && (
+                                {
                                   <button
                                     type="button"
                                     disabled={
@@ -133,7 +136,7 @@ export function TimelineList({
                                   >
                                     <Plus className="size-3" />
                                   </button>
-                                )}
+                                }
                               </div>
                             ) : (
                               <table.FlexRender cell={cell} />
@@ -145,10 +148,10 @@ export function TimelineList({
                   </Fragment>
                 ))}
                 {taskData.newTask &&
-                  (!taskData.newTask.insertBeforeTaskId ||
+                  (!taskData.newTask.displayBeforeTaskId ||
                     !visibleTasks.some(
                       (task) =>
-                        task.id === taskData.newTask?.insertBeforeTaskId,
+                        task.id === taskData.newTask?.displayBeforeTaskId,
                     )) &&
                   newTaskRow}
               </ProjectTaskTable>

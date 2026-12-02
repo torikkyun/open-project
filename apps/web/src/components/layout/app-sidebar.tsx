@@ -90,7 +90,9 @@ export function AppSidebar({
             </span>
           ) : null}
           {unreadQuery.error ? (
-            <span className="sr-only">Không thể tải số thông báo chưa đọc.</span>
+            <span className="sr-only">
+              Không thể tải số thông báo chưa đọc.
+            </span>
           ) : null}
         </button>
       </nav>
@@ -111,7 +113,7 @@ export function AppSidebar({
 
       <nav
         aria-label="Dự án"
-        className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1.5"
+        className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-1.5"
       >
         {projects.map((project) => {
           const active = pathname === `/projects/${project.id}`;
@@ -146,7 +148,9 @@ export function AppSidebar({
             Không thể tải danh sách dự án.
           </p>
         ) : null}
-        {!projectsQuery.isPending && !projectsQuery.error && !projects.length ? (
+        {!projectsQuery.isPending &&
+        !projectsQuery.error &&
+        !projects.length ? (
           <p className="px-2 py-1 text-meta text-muted-foreground">
             Chưa có dự án.
           </p>
@@ -154,7 +158,10 @@ export function AppSidebar({
       </nav>
 
       {user.role === "admin" ? (
-        <nav aria-label="Quản trị" className="mt-3 flex flex-col gap-0.5 px-1.5">
+        <nav
+          aria-label="Quản trị"
+          className="mt-3 flex flex-col gap-0.5 px-1.5"
+        >
           <p className="px-1 pb-1 text-meta font-medium tracking-caps text-muted-foreground/80 uppercase">
             Quản trị
           </p>

@@ -6,7 +6,10 @@ import type { UUID } from "@/api/types/common";
 import type { User } from "@/api/types/users";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { TaskStatusMenu } from "../task-meta";
-import { formatDate } from "@/utils/dates";
+import { TaskPriorityIcon } from "@/components/common/task-priority-icon";
+import { priorities } from "@/constants/task-priorities";
+import { formatDateShort } from "@/utils/date-format";
+import { dateInputValue } from "../../utils/task-dates";
 
 export function BoardTaskCard({
   task,
@@ -19,6 +22,7 @@ export function BoardTaskCard({
   onOpen,
   onStatusChange,
   onDragStart,
+  onDrop,
 }: {
   task: Task;
   code: string;
@@ -30,6 +34,7 @@ export function BoardTaskCard({
   onOpen: () => void;
   onStatusChange: (statusId: UUID) => void;
   onDragStart: (event: DragEvent<HTMLDivElement>) => void;
+  onDrop: (event: DragEvent<HTMLDivElement>) => void;
 }) {
   const completed =
     statuses.find((status) => status.id === task.status_id)?.category ===
@@ -40,7 +45,9 @@ export function BoardTaskCard({
     <div
       draggable
       onDragStart={onDragStart}
+      onDrop={onDrop}
       onClick={(event) => {
+        if (!event.currentTarget.contains(event.target as Node)) return;
         if ((event.target as HTMLElement).closest("button, a, input")) return;
         onOpen();
       }}
@@ -49,7 +56,7 @@ export function BoardTaskCard({
     >
       <div className="flex flex-col gap-1.5 px-2.5">
         <div className="flex items-center justify-between gap-2 text-meta text-muted-foreground">
-          <span className="font-mono">{code}</span>
+          <span className="shrink-0 font-mono whitespace-nowrap">{code}</span>
           {parent ? (
             <span className="truncate">
               Con của {parent.code} · {parent.title}
@@ -84,10 +91,14 @@ export function BoardTaskCard({
           </span>
           {task.due_at && (
             <span className="shrink-0 tabular-nums">
-              {formatDate(task.due_at)}
+              {formatDateShort(dateInputValue(task.due_at))}
             </span>
           )}
         </div>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <TaskPriorityIcon priority={task.priority} />
+          {priorities.find((item) => item.value === task.priority)?.label}
+        </span>
       </div>
     </div>
   );

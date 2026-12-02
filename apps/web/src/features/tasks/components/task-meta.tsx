@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { useId, useState } from "react";
 import { Check } from "lucide-react";
 import type { ProjectStatus } from "@/api/types/projects";
 import type { Task } from "@/api/types/tasks";
@@ -171,8 +172,11 @@ export function TaskDueDateCell({
   task: Task;
   statuses: ProjectStatus[];
   parentDueAt: string | null;
-  onChange: (dueAt: string | null) => void;
+  onChange: (dueAt: string | null) => Promise<Task>;
 }) {
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const errorId = useId();
   const value = dateInputValue(task.due_at);
   const today = new Date().toISOString().slice(0, 10);
   const category = statuses.find(
@@ -185,9 +189,17 @@ export function TaskDueDateCell({
     category !== "canceled";
 
   return (
+    <div>
     <DatePickerField
+      key={revision}
       value={value || null}
-      onChange={(next) => onChange(next ? dateValue(next) : null)}
+      onChange={(next) => {
+        setError("");
+        void onChange(next ? dateValue(next) : null).catch((reason: unknown) => {
+          setError(reason instanceof Error ? reason.message : "Không thể lưu hạn chót.");
+          setRevision((current) => current + 1);
+        });
+      }}
       label={`Hạn chót ${task.title}`}
       max={parentDueAt ? dateInputValue(parentDueAt) : undefined}
       size="sm"
@@ -195,6 +207,11 @@ export function TaskDueDateCell({
       clearable
       className="w-36"
       inputClassName={cn(overdue && "text-warning")}
+      quietEmpty
+      hasError={Boolean(error)}
+      errorDescriptionId={error ? errorId : undefined}
     />
+    {error && <span id={errorId} className="block w-36 text-xs whitespace-normal text-destructive" role="alert">{error}</span>}
+    </div>
   );
 }

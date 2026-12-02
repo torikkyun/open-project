@@ -49,7 +49,7 @@ export function useProjectTasks(projectId: UUID) {  const taskData = useProjectT
     );
   };
 
-  const submitQuickTask = (title: string) => {
+  const submitQuickTask = (title: string, statusId?: UUID) => {
     const trimmed = title.trim();
     if (!trimmed || createMutation.isPending) return;
     createMutation.mutate(
@@ -57,6 +57,7 @@ export function useProjectTasks(projectId: UUID) {  const taskData = useProjectT
         body: {
           title: trimmed,
           description: null,
+          status_id: statusId,
           priority: "none",
           start_at: null,
           due_at: null,
@@ -83,6 +84,8 @@ export function useProjectTasks(projectId: UUID) {  const taskData = useProjectT
     quickCreateTitle,
     setQuickCreateTitle,
     updateTask,
+    updateTaskAsync: (taskId: UUID, changes: TaskUpdate) =>
+      updateMutation.mutateAsync({ taskId, changes }),
     submitNewTask,
     submitQuickTask,
     updateError: updateMutation.error,

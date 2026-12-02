@@ -48,6 +48,27 @@ test("search narrows the options and keyboard picks", async () => {
   expect(onChange).toHaveBeenCalledWith("one");
 });
 
+test("only renders the empty message when there are no matching options", async () => {
+  const user = userEvent.setup();
+  render(
+    <SelectField
+      options={options}
+      value={null}
+      onValueChange={vi.fn()}
+      label="Bộ lọc"
+      searchable
+      searchLabel="Tìm"
+    />,
+  );
+  await user.click(screen.getByLabelText("Bộ lọc"));
+  const search = screen.getByLabelText("Tìm");
+  expect(document.querySelector('[data-slot="select-empty"]')).toBeNull();
+  await user.type(search, "không khớp");
+  expect(screen.getByText("Không có lựa chọn phù hợp.")).toBeTruthy();
+  await user.clear(search);
+  expect(document.querySelector('[data-slot="select-empty"]')).toBeNull();
+});
+
 test("clearable select reports a null value", async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();

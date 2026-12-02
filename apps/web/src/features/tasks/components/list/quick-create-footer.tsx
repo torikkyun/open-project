@@ -3,14 +3,38 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, RotateCw } from "lucide-react";
 
+type QuickCreateTasks = Pick<
+  ProjectTasksState,
+  | "tasks"
+  | "newTask"
+  | "quickCreateOpen"
+  | "setQuickCreateOpen"
+  | "quickCreateTitle"
+  | "setQuickCreateTitle"
+  | "createPending"
+  | "refetch"
+>;
+
 export function QuickCreateFooter({
   tasks,
   visibleCount,
+  filtered,
   onSubmit,
+  onRefetch,
+  selectedCount = 0,
+  hasMore = false,
+  onOpen,
+  createContext,
 }: {
-  tasks: ProjectTasksState;
+  tasks: QuickCreateTasks;
   visibleCount: number;
+  filtered: boolean;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  onRefetch?: () => void;
+  selectedCount?: number;
+  hasMore?: boolean;
+  onOpen?: () => void;
+  createContext?: string;
 }) {
   return (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
@@ -19,6 +43,7 @@ export function QuickCreateFooter({
                 className="flex min-w-0 flex-1 items-center gap-2"
                 onSubmit={onSubmit}
               >
+                {createContext && <span className="shrink-0 text-xs text-muted-foreground">{createContext}</span>}
                 <Input
                   autoFocus
                   value={tasks.quickCreateTitle}
@@ -56,6 +81,7 @@ export function QuickCreateFooter({
                 variant="ghost"
                 size="sm"
                 onClick={() => {
+                  onOpen?.();
                   tasks.setQuickCreateTitle("");
                   tasks.setQuickCreateOpen(true);
                 }}
@@ -67,14 +93,16 @@ export function QuickCreateFooter({
             )}
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span>
-                {visibleCount} / {tasks.tasks.length} công việc
+                {visibleCount} / {tasks.tasks.length} công việc{filtered ? " (đang lọc)" : ""}
+                {hasMore ? " · bấm “Tải thêm” để xem tiếp" : ""}
               </span>
+              {selectedCount > 0 && <span>{selectedCount} đã chọn</span>}
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Tải lại công việc"
-                onClick={() => void tasks.refetch()}
+                onClick={() => onRefetch ? onRefetch() : void tasks.refetch()}
               >
                 <RotateCw />
               </Button>

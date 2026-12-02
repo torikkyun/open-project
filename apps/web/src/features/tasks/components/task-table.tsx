@@ -24,7 +24,7 @@ export function ProjectTaskTable({
   children,
 }: {
   headerRows: ProjectTaskTableHeaderRow[];
-  bodyKey: string;
+  bodyKey: string | number;
   className: string;
   containerClassName: string;
   headerClassName?: string;

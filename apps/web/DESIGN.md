@@ -83,6 +83,9 @@ Những dòng này là mức sàn, không phải tuỳ chọn — chúng quyết
   lấy từ dữ liệu thực.
 - Board có cột và card thoáng; card là bề mặt nổi (viền mảnh + bóng) và nhấc
   nhẹ khi hover; đổi trạng thái không phụ thuộc kéo thả.
+- Ba tab công việc dùng chung bộ lọc ở đầu và tạo nhanh ở cuối: Enter tạo,
+  Esc huỷ; nút cộng trên cột Board mở cùng biểu mẫu với trạng thái của cột.
+  Số đếm ở cuối cho biết số đang hiển thị trên tổng số và khi đang lọc.
 - **Luôn** giữ Dòng thời gian là trục thời gian chính xác: lưới ngày theo tỉ lệ
   Tuần 32px/ngày, thanh công việc chạy từ `start_at` đến `due_at`, đầu tuần
   tháng, cuối tuần tô nền, hôm nay là một đường mảnh màu primary. Không thay
@@ -93,7 +96,7 @@ Những dòng này là mức sàn, không phải tuỳ chọn — chúng quyết
   không dựng phần tử cho từng ngày ở mỗi hàng (nền cuối tuần vẽ bằng gradient)
   — giữ thao tác lăn chuột ở một scroller native. Hai bảng phải dùng chung một
   chiều cao: hàng 49px, header 41px; lệch 1px mỗi hàng sẽ dồn thành lệch cột.
-- **Cột trái của Dòng thời gian là 320px và chỉ chứa: tay kéo, checkbox, mã
+- **Cột trái của Dòng thời gian là 320px (224px trên màn hình nhỏ) và chỉ chứa: tay kéo, checkbox, mã
   công việc, tiêu đề, nút thêm việc con. Người thực hiện / ưu tiên / trạng thái
   chỉnh trong rail chi tiết và ở tab Danh sách — không thêm cột chỉnh nhanh vào
   Dòng thời gian.**
@@ -102,6 +105,14 @@ Những dòng này là mức sàn, không phải tuỳ chọn — chúng quyết
   <!-- 2026-11-28: "Làm theo bạn đề xuất nhé" (duyệt kế hoạch thu gọn cột) -->
 - Thanh công việc bo góc, viền mảnh theo trạng thái, nhãn nằm trong thanh khi đủ
   rộng và tràn ra ngoài khi ngắn.
+- Công việc chỉ có một mốc ngày (chỉ `start_at` hoặc chỉ `due_at`) vẫn hiện trên
+  Dòng thời gian: thanh một ngày kèm marker kim cương tại đúng ngày đó. Khung
+  thời gian lấy mọi mốc ngày có được, nên hạn chót ở xa vẫn đưa được vào khung.
+  <!-- 2026-12-02: sửa A1 — trước đây công việc thiếu ngày bắt đầu bị ẩn -->
+- Công việc con của một công việc đã lưu trữ (cha không còn trong danh sách)
+  hiện như hàng đầu cấp ở cả Danh sách và Dòng thời gian, thay vì biến mất; ba
+  tab luôn hiển thị cùng một tập công việc đang hoạt động.
+  <!-- 2026-12-02: sửa A4 — trước đây tab Bảng vẫn hiện còn 2 tab kia thì ẩn -->
 - Báo cáo là lưới panel nền `muted/50` (không viền): phân bố trạng thái (donut
   lấy màu từ trạng thái dự án), việc đang mở theo người, việc tạo mới 8 tuần và
   danh sách quá hạn. Mọi số liệu tính từ dữ liệu thật của dự án.

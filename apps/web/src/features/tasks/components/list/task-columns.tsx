@@ -14,6 +14,8 @@ import type { TaskListContext } from "../task-list-types";
 import { TaskTitleInput } from "../task-title-input";
 import { columnHelper } from "../task-table-features";
 import { taskCodeFor } from "@/utils/task-code";
+import { isOrphanTask } from "../../utils/task-view";
+import { TaskSelection } from "../task-selection";
 
 export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
   return columnHelper.columns([
@@ -21,6 +23,11 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
           id: "drag",
           header: () => <span className="sr-only">Di chuyển</span>,
           cell: () => null,
+        }),
+        columnHelper.display({
+          id: "select",
+          header: () => <TaskSelection ctxRef={ctxRef} />,
+          cell: ({ row }) => <TaskSelection ctxRef={ctxRef} task={row.original} />,
         }),
         columnHelper.display({
           id: "work",
@@ -56,7 +63,9 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
           cell: ({ row }) => {
             const c = ctxRef.current;
             const task = row.original;
-            const depth = task.parent_task_id ? 1 : 0;
+            const isRoot = task.parent_task_id === null;
+            // Con của cha đã lưu trữ hiện như hàng đầu cấp (A4).
+            const depth = isRoot || isOrphanTask(task, c.byId) ? 0 : 1;
             const hasChildren = (c.children.get(task.id)?.length ?? 0) > 0;
             const isCollapsed =
               c.childrenHidden || Boolean(c.collapsedTasks[task.id]);
@@ -106,7 +115,7 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
                   className="min-w-14 text-left"
                 />
                 <TaskTitleInput task={task} updateTask={c.updateTask} />
-                {depth === 0 && (
+                {isRoot && (
                   <span className="opacity-0 transition-opacity group-hover/task-row:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">
                   <Button
                     type="button"
@@ -182,7 +191,7 @@ export function createTaskColumns(ctxRef: RefObject<TaskListContext>) {
                 statuses={c.statuses}
                 parentDueAt={parentDueAt}
                 onChange={(dueAt) =>
-                  c.updateTask(row.original.id, { due_at: dueAt })
+                  c.updateTaskAsync(row.original.id, { due_at: dueAt })
                 }
               />
             );

@@ -7,6 +7,7 @@ import type { User } from "@/api/types/users";
 export type TaskDraft = {
   parentTaskId: UUID | null;
   insertBeforeTaskId?: UUID;
+  displayBeforeTaskId?: UUID;
   title: string;
   assigneeId: string;
   reporterId: string;
@@ -38,6 +39,8 @@ export type TaskListContext = {
   setNewTask: Dispatch<SetStateAction<TaskDraft | null>>;
   openTaskDetail: (taskId: UUID) => void;
   updateTask: (taskId: UUID, changes: TaskUpdate) => void;
+  updateTaskAsync: (taskId: UUID, changes: TaskUpdate) => Promise<Task>;
   toggleAllTasks: () => void;
   childrenHidden: boolean;
+  hiddenChildId?: UUID | null;
 };

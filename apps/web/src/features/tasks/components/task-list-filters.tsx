@@ -17,6 +17,7 @@ export function TaskListFilters({
   setStatusFilter,
   members,
   statuses,
+  showStatusFilter = true,
 }: {
   search: string;
   setSearch: (v: string) => void;
@@ -26,6 +27,7 @@ export function TaskListFilters({
   setStatusFilter: (v: string) => void;
   members: User[];
   statuses: ProjectStatus[];
+  showStatusFilter?: boolean;
 }) {
   const assigneeOptions: SelectOption[] = [
     { value: "all", label: "Tất cả người thực hiện" },
@@ -65,7 +67,7 @@ export function TaskListFilters({
         variant="ghost"
         className="w-auto"
       />
-      <SelectField
+      {showStatusFilter && <SelectField
         options={statusOptions}
         value={statusFilter}
         onValueChange={(next) => setStatusFilter(next ?? "all")}
@@ -73,7 +75,7 @@ export function TaskListFilters({
         size="sm"
         variant="ghost"
         className="w-auto"
-      />
+      />}
     </div>
   );
 }

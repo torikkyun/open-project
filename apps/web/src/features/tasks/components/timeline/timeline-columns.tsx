@@ -3,70 +3,36 @@ import { cn } from "cn";
 import { ChevronRight, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { TaskSelection } from "../task-selection";
 
 import { TaskKeyButton } from "../task-key-button";
 import { TaskTitleInput } from "../task-title-input";
 import type { TaskListContext } from "../task-list-types";
 import { columnHelper } from "../task-table-features";
 import { taskCodeFor } from "@/utils/task-code";
+import { isOrphanTask } from "../../utils/task-view";
 
 export function createTimelineColumns(ctxRef: RefObject<TaskListContext>) {
   return columnHelper.columns([
     columnHelper.display({
       id: "select",
       header: () => {
-        const c = ctxRef.current;
-        const selectedCount = c.allTasks.filter(
-          (task) => c.rowSelection[task.id],
-        ).length;
         return (
           <div className="flex items-center gap-1.5">
             <span className="size-4" />
-            <Checkbox
-              aria-label="Chọn tất cả công việc"
-              checked={
-                c.allTasks.length > 0 && selectedCount === c.allTasks.length
-              }
-              indeterminate={
-                selectedCount > 0 && selectedCount < c.allTasks.length
-              }
-              onCheckedChange={(checked) => {
-                c.setRowSelection((selected) => {
-                  if (!checked) return {};
-                  const next = { ...selected };
-                  for (const task of c.allTasks) next[task.id] = true;
-                  return next;
-                });
-              }}
-            />
+            <TaskSelection ctxRef={ctxRef} />
           </div>
         );
       },
       cell: ({ row }) => {
-        const c = ctxRef.current;
-        const task = row.original;
-        return (
-          <Checkbox
-            aria-label={`Chọn ${task.title}`}
-            checked={Boolean(c.rowSelection[task.id])}
-            onCheckedChange={(checked) =>
-              c.setRowSelection((selected) => {
-                const next = { ...selected };
-                if (checked) next[task.id] = true;
-                else delete next[task.id];
-                return next;
-              })
-            }
-          />
-        );
+        return <TaskSelection ctxRef={ctxRef} task={row.original} />;
       },
     }),
     columnHelper.display({
       id: "work",
       header: () => {
         const c = ctxRef.current;
-        const allCollapsed = c.childrenHidden || c.allTasksCollapsed;
+        const allCollapsed = c.allTasksCollapsed;
         return (
           <div className="flex items-center gap-1">
             <Button
@@ -79,6 +45,7 @@ export function createTimelineColumns(ctxRef: RefObject<TaskListContext>) {
                   : "Thu gọn tất cả công việc"
               }
               title={allCollapsed ? "Mở rộng tất cả" : "Thu gọn tất cả"}
+              aria-expanded={!allCollapsed}
               disabled={!c.parentTaskIds.length || c.childrenHidden}
               onClick={c.toggleAllTasks}
             >
@@ -91,10 +58,12 @@ export function createTimelineColumns(ctxRef: RefObject<TaskListContext>) {
       cell: ({ row }) => {
         const c = ctxRef.current;
         const task = row.original;
-        const depth = task.parent_task_id ? 1 : 0;
+        const isRoot = task.parent_task_id === null;
+        // Con của cha đã lưu trữ hiện như hàng đầu cấp (A4).
+        const depth = isRoot || isOrphanTask(task, c.byId) ? 0 : 1;
         const hasChildren = (c.children.get(task.id)?.length ?? 0) > 0;
         const isCollapsed =
-          c.childrenHidden || Boolean(c.collapsedTasks[task.id]);
+          c.hiddenChildId === task.id || Boolean(c.collapsedTasks[task.id]);
         return (
           <div className="flex min-w-0 items-center gap-1.5">
             {depth ? (
@@ -104,7 +73,9 @@ export function createTimelineColumns(ctxRef: RefObject<TaskListContext>) {
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`${c.collapsedTasks[task.id] ? "Mở rộng" : "Thu gọn"} công việc con của ${task.title}`}
+                aria-label={`${isCollapsed ? "Mở rộng" : "Thu gọn"} công việc con của ${task.title}`}
+                aria-expanded={!isCollapsed}
+                disabled={c.childrenHidden}
                 title={isCollapsed ? "Mở rộng" : "Thu gọn"}
                 onClick={() =>
                   c.setCollapsedTasks((collapsed) => {
@@ -130,7 +101,7 @@ export function createTimelineColumns(ctxRef: RefObject<TaskListContext>) {
               onOpen={() => c.openTaskDetail(task.id)}
             />
             <TaskTitleInput task={task} updateTask={c.updateTask} />
-            {depth === 0 && (
+            {isRoot && (
               <span className="opacity-0 transition-opacity group-hover/task-row:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">
               <Button
                 type="button"

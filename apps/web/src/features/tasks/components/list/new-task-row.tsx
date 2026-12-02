@@ -10,15 +10,22 @@ export function NewTaskRow({
   tasks: ProjectTasksState;
   onSubmit: () => void;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (document.activeElement?.getAttribute("aria-label") !== "Tìm công việc") {
+      inputRef.current?.focus();
+    }
+  }, []);
   if (!tasks.newTask) return null;
   return (
       <TableRow className="h-9 bg-muted/40">
         <TableCell className="w-8 bg-muted/40 py-1 pr-0" />
+        <TableCell className="bg-muted/40 py-1" />
         <TableCell className="bg-muted/40 py-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="size-5 shrink-0" />
             <Input
-              autoFocus
+              ref={inputRef}
               value={tasks.newTask.title}
               onChange={(event) =>
                 tasks.setNewTask({
@@ -75,3 +82,4 @@ export function NewTaskRow({
       </TableRow>
   );
 }
+import { useEffect, useRef } from "react";

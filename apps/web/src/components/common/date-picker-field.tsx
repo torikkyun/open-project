@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { useId, useState } from "react";
 import { CalendarDays, X } from "lucide-react";
 import {
   DatePicker,
@@ -24,6 +25,9 @@ export function DatePickerField({
   size = "default",
   className,
   inputClassName,
+  quietEmpty = false,
+  hasError = false,
+  errorDescriptionId,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
@@ -36,16 +40,33 @@ export function DatePickerField({
   size?: "default" | "sm";
   className?: string;
   inputClassName?: string;
+  quietEmpty?: boolean;
+  hasError?: boolean;
+  errorDescriptionId?: string;
 }) {
   const today = todayISO();
   const dense = size === "sm";
+  const [invalid, setInvalid] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const errorId = useId();
+
+  function checkInvalid(input: HTMLInputElement) {
+    window.setTimeout(() => {
+      if (!input.validity.valid) {
+        setInvalid(true);
+        setRevision((current) => current + 1);
+      }
+    }, 0);
+  }
 
   return (
     <DatePicker
+      key={revision}
       value={value}
-      onValueChange={(next) =>
-        onChange(typeof next === "string" ? next : null)
-      }
+      onValueChange={(next) => {
+        setInvalid(false);
+        onChange(typeof next === "string" ? next : null);
+      }}
       locale="vi-VN"
       weekStartsOn={1}
       min={min}
@@ -56,7 +77,7 @@ export function DatePickerField({
     >
       <div
         className={cn(
-          "flex min-w-0 items-center",
+          "group/date flex min-w-0 items-center",
           dense ? "gap-1" : "gap-1.5",
           className,
         )}
@@ -64,7 +85,14 @@ export function DatePickerField({
         <div className="relative min-w-0 flex-1">
           <DatePickerInput
             aria-label={label}
-            placeholder="dd/mm/yyyy"
+            aria-invalid={invalid || hasError || undefined}
+            aria-describedby={invalid ? errorId : errorDescriptionId}
+            placeholder={quietEmpty && !value ? "–" : "dd/mm/yyyy"}
+            onBlur={(event) => checkInvalid(event.currentTarget)}
+            onKeyUp={(event) => {
+              if (event.key === "Enter") checkInvalid(event.currentTarget);
+            }}
+            onInput={() => setInvalid(false)}
             className={cn(
               "w-full min-w-0 rounded-lg border text-foreground tabular-nums transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
               variant === "ghost"
@@ -72,6 +100,7 @@ export function DatePickerField({
                 : "border-input bg-background shadow-xs dark:bg-input/30",
               dense ? "h-7 pr-6 pl-1.5 text-sm" : "h-9 pr-8 pl-2 text-sm",
               inputClassName,
+              (invalid || hasError) && "border-destructive",
             )}
           />
           <DatePickerTrigger
@@ -79,6 +108,7 @@ export function DatePickerField({
             className={cn(
               "absolute top-1/2 right-0 flex -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
               dense ? "size-6" : "size-8",
+              quietEmpty && !value && "opacity-0 group-hover/date:opacity-100 group-focus-within/date:opacity-100",
             )}
           >
             <CalendarDays
@@ -104,6 +134,7 @@ export function DatePickerField({
           </DatePickerClear>
         ) : null}
       </div>
+      {invalid && <span id={errorId} className="block max-w-36 text-xs whitespace-normal text-destructive" role="alert">Ngày không hợp lệ. Giá trị trước đã được khôi phục.</span>}
       <DatePickerContent
         sideOffset={dense ? 4 : 6}
         className={cn(

@@ -94,6 +94,7 @@ export function SelectField({
       <div className={cn("flex min-w-0 items-center gap-1", className)}>
         <SelectTrigger
           aria-label={label}
+          title={selected?.label}
           className={cn(
             "inline-flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border bg-transparent whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-placeholder:text-muted-foreground",
             variant === "ghost"
@@ -136,9 +137,11 @@ export function SelectField({
             className="sticky top-0 z-10 mb-1 h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
           />
         ) : null}
-        <SelectEmpty className="px-2 py-3 text-center text-sm text-muted-foreground">
-          {emptyLabel}
-        </SelectEmpty>
+        {filteredOptions.length === 0 ? (
+          <SelectEmpty className="px-2 py-3 text-center text-sm text-muted-foreground">
+            {emptyLabel}
+          </SelectEmpty>
+        ) : null}
         <SelectList>
           {filteredOptions.map((option) => (
             <SelectItem

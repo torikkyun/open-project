@@ -118,6 +118,19 @@ export async function createTask(page: Page, title: string) {
   await expect(page.getByLabel(`Tiêu đề ${title}`)).toBeVisible();
 }
 
+export async function createChildTask(
+  page: Page,
+  parentTitle: string,
+  childTitle: string,
+) {
+  await page
+    .getByRole("button", { name: `Tạo công việc con cho ${parentTitle}` })
+    .click();
+  await page.getByLabel("Tiêu đề công việc mới").fill(childTitle);
+  await page.getByRole("button", { name: "Tạo", exact: true }).click();
+  await expect(page.getByLabel(`Tiêu đề ${childTitle}`)).toBeVisible();
+}
+
 export async function openTaskDetail(page: Page, key: string) {
   await page.getByRole("button", { name: key, exact: true }).click();
   const sheet = page

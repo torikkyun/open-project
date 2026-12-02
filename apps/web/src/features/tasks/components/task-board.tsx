@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { RotateCw } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import type { Task, TaskUpdate } from "@/api/types/tasks";
 import type { UUID } from "@/api/types/common";
@@ -8,13 +8,7 @@ import { useDeferredSearch } from "@/hooks/use-deferred-search";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { UserAvatar } from "@/components/common/user-avatar";
 import { QueryMessage } from "@/components/common/query-message";
-import {
-  SelectField,
-  type SelectOption,
-} from "@/components/common/select-field";
 import { TaskStatusIcon } from "@/components/common/task-status-icon";
 import { useProjectMembers } from "@/services/members.service";
 import { useProjectStatuses } from "@/services/statuses.service";
@@ -29,6 +23,10 @@ import { buildTaskCodes, taskCodeFor } from "@/utils/task-code";
 import { groupTasks } from "../utils/task";
 import { BoardTaskCard } from "./board/board-task-card";
 import { TaskDetailSheet } from "./detail/task-detail-sheet";
+import { TaskListFilters } from "./task-list-filters";
+import { QuickCreateFooter } from "./list/quick-create-footer";
+import { useProjectTasks as useTaskCreateState } from "../hooks/use-project-tasks";
+import { boardSiblingOrder } from "../utils/task-list";
 
 export function ProjectTaskBoard({
   projectId,
@@ -49,6 +47,9 @@ export function ProjectTaskBoard({
   const [detailTaskId, setDetailTaskId] = useState<UUID | null>(null);
   const [limits, setLimits] = useState<Record<string, number>>({});
   const [dragOverColumn, setDragOverColumn] = useState<UUID | null>(null);
+  const [createStatusId, setCreateStatusId] = useState<UUID | undefined>();
+  const [dragError, setDragError] = useState("");
+  const taskState = useTaskCreateState(projectId);
   const normalizedSearch = useDeferredSearch(search);
 
   const membersById = useMemo(
@@ -121,16 +122,6 @@ export function ProjectTaskBoard({
       null)
     : null;
 
-  const assigneeOptions: SelectOption[] = [
-    { value: "all", label: "Tất cả người thực hiện" },
-    { value: "unassigned", label: "Chưa phân công" },
-    ...members.map((member) => ({
-      value: member.id,
-      label: member.full_name,
-      icon: <UserAvatar user={member} />,
-    })),
-  ];
-
   if (
     statusesQuery.isPending ||
     membersQuery.isPending ||
@@ -156,6 +147,25 @@ export function ProjectTaskBoard({
     if (task.status_id !== statusId) updateTask(task.id, { status_id: statusId });
   }
 
+  function reorderWithinColumn(source: Task, target: Task) {
+    setDragError("");
+    if (source.id === target.id) return;
+    if (source.status_id !== target.status_id) {
+      changeStatus(source, target.status_id);
+      return;
+    }
+    if (source.parent_task_id !== target.parent_task_id) {
+      setDragError("Chỉ có thể sắp xếp các công việc cùng cấp và cùng công việc cha.");
+      return;
+    }
+    const taskIds = boardSiblingOrder(allTasks, source, target);
+    if (!taskIds) return;
+    taskState.reorderMutation.mutate({
+      parent_task_id: source.parent_task_id,
+      task_ids: taskIds,
+    });
+  }
+
   const detailProps = {
     projectId,
     projectKey,
@@ -178,30 +188,21 @@ export function ProjectTaskBoard({
     <>
       <div className="flex min-h-0 min-w-0 max-w-full flex-1 gap-3 overflow-hidden">
         <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden p-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm công việc"
-              aria-label="Tìm công việc"
-              className="h-7 min-w-44 flex-1 border-transparent bg-transparent px-2 text-sm hover:border-input focus-visible:border-ring sm:max-w-xs"
-            />
-            <SelectField
-              options={assigneeOptions}
-              value={assigneeFilter}
-              onValueChange={(next) => setAssigneeFilter(next ?? "all")}
-              label="Lọc theo người thực hiện"
-              searchable
-              searchLabel="Tìm người thực hiện"
-              size="sm"
-              variant="ghost"
-              className="w-auto"
-            />
-          </div>
+          <TaskListFilters
+            search={search}
+            setSearch={setSearch}
+            assigneeFilter={assigneeFilter}
+            setAssigneeFilter={setAssigneeFilter}
+            statusFilter="all"
+            setStatusFilter={() => {}}
+            members={members}
+            statuses={statuses}
+            showStatusFilter={false}
+          />
 
-          {updateMutation.error && (
+          {(updateMutation.error || taskState.createError || taskState.reorderError || dragError || columns.some((column) => column.error)) && (
             <Alert variant="destructive">
-              <AlertDescription>{updateMutation.error.message}</AlertDescription>
+              <AlertDescription>{updateMutation.error?.message ?? taskState.createError?.message ?? taskState.reorderError?.message ?? (dragError || columns.find((column) => column.error)?.error?.message)}</AlertDescription>
             </Alert>
           )}
 
@@ -257,10 +258,24 @@ export function ProjectTaskBoard({
                         <TaskStatusIcon status={column} />
                         <span className="truncate">{column.name}</span>
                       </div>
-                      <Badge variant="secondary" className="tabular-nums">
-                        {columnTasks.length}
-                        {hasMore ? "+" : ""}
-                      </Badge>
+                      <div className="flex items-center gap-1">
+                        <Badge variant="secondary" className="tabular-nums">
+                          {columnTasks.length}{hasMore ? "+" : ""}
+                        </Badge>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Tạo công việc trong ${column.name}`}
+                          onClick={() => {
+                            setCreateStatusId(column.id);
+                            taskState.setQuickCreateTitle("");
+                            taskState.setQuickCreateOpen(true);
+                          }}
+                        >
+                          <Plus />
+                        </Button>
+                      </div>
                     </div>
                     <div className="flex flex-1 flex-col gap-2 p-2">
                       {columnTasks.map((task) => {
@@ -308,6 +323,13 @@ export function ProjectTaskBoard({
                               );
                               event.dataTransfer.effectAllowed = "move";
                             }}
+                            onDrop={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              setDragOverColumn(null);
+                              const source = allById.get(event.dataTransfer.getData("text/plain"));
+                              if (source) reorderWithinColumn(source, task);
+                            }}
                           />
                         );
                       })}
@@ -349,21 +371,22 @@ export function ProjectTaskBoard({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-meta text-muted-foreground">
-            <span className="tabular-nums">
-              {loadedTasks.length} công việc đang hiển thị
-              {hasMoreInAnyColumn ? " · bấm “Tải thêm” để xem tiếp" : ""}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Tải lại công việc"
-              onClick={() => columns.forEach((column) => void column.refetch())}
-            >
-              <RotateCw />
-            </Button>
-          </div>
+          <QuickCreateFooter
+            tasks={taskState}
+            visibleCount={loadedTasks.length}
+            filtered={Boolean(search.trim()) || assigneeFilter !== "all"}
+            hasMore={hasMoreInAnyColumn}
+            onOpen={() => setCreateStatusId(undefined)}
+            createContext={statuses.find((status) => status.id === createStatusId)?.name}
+            onSubmit={(event) => {
+              event.preventDefault();
+              taskState.submitQuickTask(taskState.quickCreateTitle, createStatusId);
+            }}
+            onRefetch={() => {
+              void taskState.refetch();
+              columns.forEach((column) => void column.refetch());
+            }}
+          />
         </section>
       </div>
       <TaskDetailSheet {...detailProps} onClose={closeDetail} />

@@ -7,11 +7,13 @@ import type { ProjectTasksState } from "../../hooks/use-project-tasks";
 export function TimelineFooter({
   tasks,
   visibleCount,
+  filtered,
   selectedCount,
   onSubmit,
 }: {
   tasks: ProjectTasksState;
   visibleCount: number;
+  filtered: boolean;
   selectedCount: number;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
 }) {
@@ -73,7 +75,7 @@ export function TimelineFooter({
       </div>
       <div className="flex items-center gap-3 text-muted-foreground">
         <span>
-          {visibleCount} / {tasks.tasks.length} công việc
+          {visibleCount} / {tasks.tasks.length} công việc{filtered ? " (đang lọc)" : ""}
         </span>
         {selectedCount > 0 && <span>{selectedCount} đã chọn</span>}
         <Button

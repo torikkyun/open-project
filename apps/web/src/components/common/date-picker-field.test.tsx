@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { DatePickerField } from "./date-picker-field";
@@ -96,4 +96,15 @@ test("clear reports a null value", async () => {
   const { onChange } = renderPicker(todayISO());
   await user.click(screen.getByRole("button", { name: "Xóa Hạn chót" }));
   expect(onChange).toHaveBeenLastCalledWith(null);
+});
+
+test("invalid typed date restores the previous value and reports an error", async () => {
+  const user = userEvent.setup();
+  const { onChange } = renderPicker("2026-12-05");
+  const input = screen.getByRole("textbox", { name: "Hạn chót" });
+  await user.clear(input);
+  await user.type(input, "32/13/2026{Enter}");
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Ngày không hợp lệ"));
+  expect((screen.getByRole("textbox", { name: "Hạn chót" }) as HTMLInputElement).value).toBe("05/12/2026");
+  expect(onChange).not.toHaveBeenCalledWith("2026-13-32");
 });

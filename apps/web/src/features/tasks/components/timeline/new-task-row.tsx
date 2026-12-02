@@ -10,6 +10,12 @@ export function TimelineNewTaskRow({
   tasks: ProjectTasksState;
   onSubmit: () => void;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (document.activeElement?.getAttribute("aria-label") !== "Tìm công việc") {
+      inputRef.current?.focus();
+    }
+  }, []);
   if (!tasks.newTask) return null;
   return (
     <TableRow className="h-task-row bg-muted/40">
@@ -22,7 +28,7 @@ export function TimelineNewTaskRow({
             <span className="size-6 shrink-0" />
           )}
           <Input
-            autoFocus
+            ref={inputRef}
             value={tasks.newTask.title}
             onChange={(event) =>
               tasks.setNewTask({
@@ -33,12 +39,7 @@ export function TimelineNewTaskRow({
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                const today = new Date().toISOString().split("T")[0];
-                tasks.setNewTask({
-                  ...tasks.newTask!,
-                  startAt: today,
-                });
-                setTimeout(() => onSubmit(), 0);
+                onSubmit();
               }
               if (event.key === "Escape") tasks.setNewTask(null);
             }}
@@ -52,14 +53,7 @@ export function TimelineNewTaskRow({
             size="sm"
             className="shrink-0"
             disabled={!tasks.newTask.title.trim() || tasks.createPending}
-            onClick={() => {
-              const today = new Date().toISOString().split("T")[0];
-              tasks.setNewTask({
-                ...tasks.newTask!,
-                startAt: today,
-              });
-              setTimeout(() => onSubmit(), 0);
-            }}
+            onClick={onSubmit}
           >
             {tasks.createPending ? "Đang tạo..." : "Tạo"}
           </Button>
@@ -78,3 +72,4 @@ export function TimelineNewTaskRow({
     </TableRow>
   );
 }
+import { useEffect, useRef } from "react";

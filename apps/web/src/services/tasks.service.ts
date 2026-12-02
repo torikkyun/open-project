@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import {
   archiveTask,
   createTask,
+  deleteTask,
   getTask,
   listAllTasks,
   listMyTasks,
@@ -252,8 +253,7 @@ export function useReorderTasks(projectId: UUID) {
         client.setQueryData(qk.tasks(projectId), context.previousTasks);
       }
     },
-    onSettled: () =>
-      client.invalidateQueries({ queryKey: qk.tasks(projectId) }),
+    onSettled: () => invalidateProjectTaskLists(client, projectId),
   });
 }
 
@@ -308,5 +308,28 @@ export function useArchiveTask(projectId: UUID) {
       client.setQueryData(qk.task(projectId, updated.id), updated);
       return invalidateTaskViews(client, projectId, updated.id);
     },
+  });
+}
+
+export function useBulkTasks(projectId: UUID) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      taskIds,
+      changes,
+    }: {
+      taskIds: UUID[];
+      changes?: TaskUpdate;
+    }) => {
+      const results = await Promise.allSettled(
+        taskIds.map((id) =>
+          changes
+            ? requestUpdateTask(projectId, id, changes)
+            : deleteTask(projectId, id),
+        ),
+      );
+      return results.map((result, index) => ({ id: taskIds[index], result }));
+    },
+    onSettled: () => invalidateProjectTaskLists(client, projectId),
   });
 }

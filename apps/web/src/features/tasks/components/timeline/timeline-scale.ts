@@ -54,13 +54,37 @@ export function addPeriods(date: Date, scale: TimelineScale, count: number) {
   return result;
 }
 
+export type TaskDateSpan = {
+  start: Date;
+  end: Date;
+  milestone: boolean;
+};
+
+// Khoảng ngày hiển thị của một công việc. Công việc chỉ có một mốc (chỉ hạn
+// chót hoặc chỉ ngày bắt đầu) vẫn có khoảng một ngày: trước đây chúng bị coi là
+// "không có ngày" nên biến mất khỏi Dòng thời gian dù vẫn có hạn chót.
+export function taskDateSpan(
+  task: Pick<Task, "start_at" | "due_at">,
+): TaskDateSpan | null {
+  const start = taskDate(task.start_at);
+  const due = taskDate(task.due_at);
+  if (start && due) {
+    // Ngày ngược thứ tự được Bộ lọc đã lưu cảnh báo riêng; giữ nguyên hành vi
+    // không vẽ thanh cho trường hợp này ở Dòng thời gian.
+    if (due < start) return null;
+    return { start, end: due, milestone: start.getTime() === due.getTime() };
+  }
+  const only = start ?? due;
+  return only ? { start: only, end: only, milestone: true } : null;
+}
+
 export function getTimelineDays(tasks: Task[], scale: TimelineScale) {
   const today = utcToday();
-  const datedTasks = tasks.flatMap((task) => {
-    const start = taskDate(task.start_at);
-    const due = taskDate(task.due_at);
-    return start && due && due >= start ? [start, due] : [];
-  });
+  const datedTasks = tasks.flatMap((task) =>
+    [taskDate(task.start_at), taskDate(task.due_at)].filter(
+      (date): date is Date => date !== null,
+    ),
+  );
   const earliest = datedTasks.reduce(
     (date, next) => (next < date ? next : date),
     today,
@@ -76,6 +100,58 @@ export function getTimelineDays(tasks: Task[], scale: TimelineScale) {
     days.push(new Date(time));
   }
   return { first, end, days, today };
+}
+
+export type TaskBar = {
+  left: number;
+  width: number;
+  milestone: boolean;
+};
+
+// Hình học thanh công việc trong khung ngày của Dòng thời gian. Tách khỏi
+// component để test được và để track không phải tự tính từng mốc.
+export function barForTask(
+  span: TaskDateSpan,
+  first: Date,
+  end: Date,
+  dayWidth: number,
+): TaskBar | null {
+  if (span.end < first || span.start >= end) return null;
+  const lastDay = new Date(end.getTime() - DAY_MS);
+  const from = span.start < first ? first : span.start;
+  const to = span.end > lastDay ? lastDay : span.end;
+  if (to < from) return null;
+  const left =
+    Math.round((from.getTime() - first.getTime()) / DAY_MS) * dayWidth;
+  const width = Math.max(
+    dayWidth,
+    (Math.round((to.getTime() - from.getTime()) / DAY_MS) + 1) * dayWidth,
+  );
+  return { left, width, milestone: span.milestone };
+}
+
+// Lưới ngày: vạch tuần và nền cuối tuần vẽ bằng nền lặp 7 ngày thay vì một
+// phần tử cho mỗi ngày — ít node hơn nhiều nên lăn chuột nhẹ hơn.
+export function timelineGrid(days: Date[], dayWidth: number) {
+  const firstWeekOffset = Math.max(
+    0,
+    days.findIndex((day) => day.getUTCDay() === 1),
+  );
+  const gridStyle = {
+    backgroundImage:
+      "linear-gradient(to right, var(--border) 1px, transparent 1px)",
+    backgroundSize: `${dayWidth * 7}px 100%`,
+    backgroundPositionX: `${firstWeekOffset * dayWidth}px`,
+  };
+  const firstWeekendOffset = days.findIndex((day) => day.getUTCDay() === 6);
+  if (firstWeekendOffset < 0) return { gridStyle, rowGridStyle: gridStyle };
+  const weekendTint = "color-mix(in oklab, var(--muted) 40%, transparent)";
+  const rowGridStyle = {
+    backgroundImage: `${gridStyle.backgroundImage}, repeating-linear-gradient(to right, ${weekendTint} 0, ${weekendTint} ${dayWidth * 2}px, transparent ${dayWidth * 2}px, transparent ${dayWidth * 7}px)`,
+    backgroundSize: `${dayWidth * 7}px 100%, ${dayWidth * 7}px 100%`,
+    backgroundPositionX: `${firstWeekOffset * dayWidth}px, ${firstWeekendOffset * dayWidth}px`,
+  };
+  return { gridStyle, rowGridStyle };
 }
 
 function monthName(day: Date) {
@@ -107,6 +183,19 @@ export function monthSegments(days: Date[]) {
   return segments;
 }
 
+export function quarterSegments(days: Date[]) {
+  const segments: { key: string; label: string; count: number }[] = [];
+  for (const day of days) {
+    const year = day.getUTCFullYear();
+    const quarter = Math.floor(day.getUTCMonth() / 3) + 1;
+    const key = `${year}-Q${quarter}`;
+    const previous = segments[segments.length - 1];
+    if (previous?.key === key) previous.count += 1;
+    else segments.push({ key, label: `Q${quarter} ${year}`, count: 1 });
+  }
+  return segments;
+}
+
 // Nhãn theo tuần kiểu Jira: tuần vắt qua hai tháng hiện "thg 9 / thg 10", các
 // tuần còn lại chỉ hiện tên tháng.
 export function weekSegments(days: Date[]) {
@@ -125,8 +214,10 @@ export function weekSegments(days: Date[]) {
 }
 
 export function dayLabel(day: Date, scale: TimelineScale) {
-  if (scale === "months" && day.getUTCDay() !== 1 && day.getUTCDate() !== 1) {
-    return null;
+  if (scale === "months" && day.getUTCDate() !== 1) {
+    if (day.getUTCDay() !== 1) return null;
+    const sunday = new Date(day.getTime() + 6 * DAY_MS);
+    if (sunday.getUTCMonth() !== day.getUTCMonth()) return null;
   }
   if (scale === "quarters" && day.getUTCDate() !== 1) return null;
   return scale === "quarters" ? monthName(day) : day.getUTCDate();

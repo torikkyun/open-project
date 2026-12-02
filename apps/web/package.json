@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test:ui": "vitest run",
     "test:e2e": "playwright test",
-    "test:unit": "node --test src/api/client.test.mjs src/api/endpoints/api-http.test.mjs src/features/projects/utils/focus-summary.test.mjs src/features/reports/utils/report-metrics.test.mjs src/features/tasks/components/task-detail.test.mjs src/features/tasks/components/timeline/timeline-scale.test.mjs src/features/tasks/utils/task.test.mjs src/utils/task-code.test.mjs src/features/tasks/utils/mention.test.mjs"
+    "test:unit": "node --test src/api/client.test.mjs src/api/endpoints/api-http.test.mjs src/features/projects/utils/focus-summary.test.mjs src/features/reports/utils/report-metrics.test.mjs src/features/tasks/components/task-detail.test.mjs src/features/tasks/components/timeline/timeline-scale.test.mjs src/features/tasks/utils/task.test.mjs src/features/tasks/utils/task-view.test.mjs src/utils/task-code.test.mjs src/features/tasks/utils/mention.test.mjs"
   },
   "keywords": [],
   "author": "",

@@ -17,6 +17,8 @@ import { SortableTaskRow } from "./list/sortable-task-row";
 import { createTaskColumns } from "./list/task-columns";
 import { taskFeatures } from "./task-table-features";
 import { taskCodeFor } from "@/utils/task-code";
+import { isHiddenChild, isOrphanTask } from "../utils/task-view";
+import { TaskBulkActions } from "./task-bulk-actions";
 
 export function ProjectTaskList({
   projectId,
@@ -44,10 +46,11 @@ export function ProjectTaskList({
     detailTaskId,
     setDetailTaskId,
     dragRevision,
+    dragError,
     setDragRevision,
     visibleTasks,
     canReorder,
-    childrenHidden,
+    hiddenChildId,
     submitNewTask,
     submitQuickTask,
     startTaskBetween,
@@ -65,7 +68,6 @@ export function ProjectTaskList({
     state: { rowSelection },
     onRowSelectionChange: setRowSelection,
   });
-  const tableOrderKey = visibleTasks.map((task) => task.id).join(",");
   const headerRows = table.getHeaderGroups().map((group) => ({
     id: group.id,
     cells: group.headers.map((header) => ({
@@ -123,6 +125,15 @@ export function ProjectTaskList({
           members={tasks.members}
           statuses={tasks.statuses}
         />
+        <TaskBulkActions
+          projectId={projectId}
+          tasks={visibleTasks.filter((task) => rowSelection[task.id])}
+          statuses={tasks.statuses}
+          members={tasks.members}
+          setSelection={setRowSelection}
+        />
+        {dragError && <p className="text-sm text-destructive" role="alert">{dragError}</p>}
+        <p className="text-xs text-muted-foreground sm:hidden">Vuốt ngang để xem thêm cột →</p>
 
         {(tasks.updateError || tasks.reorderError || tasks.createError) && (
           <p className="text-sm text-destructive" role="alert">
@@ -136,7 +147,7 @@ export function ProjectTaskList({
           className="min-w-[760px]"
           headerClassName="h-8 text-xs text-muted-foreground"
           headerRows={headerRows}
-          bodyKey={`${tableOrderKey}-${dragRevision}`}
+          bodyKey={dragRevision}
           emptyState={
             !visibleTasks.length && !tasks.newTask ? (
               <TableRow>
@@ -152,7 +163,7 @@ export function ProjectTaskList({
         >
           {table.getRowModel().rows.map((row) => (
             <Fragment key={row.id}>
-              {tasks.newTask?.insertBeforeTaskId === row.original.id &&
+              {tasks.newTask?.displayBeforeTaskId === row.original.id &&
                 newTaskRow}
               <SortableTaskRow
                 task={row.original}
@@ -167,14 +178,13 @@ export function ProjectTaskList({
                       )
                 }
                 draggedGroup={activeTask?.id === row.original.id}
-                hiddenChild={
-                  childrenHidden && row.original.parent_task_id !== null
-                }
+                hiddenChild={isHiddenChild(row.original, hiddenChildId)}
                 disabled={
                   !canReorder ||
                   tasks.reorderPending ||
                   tasks.newTask !== null ||
-                  tasks.quickCreateOpen
+                  tasks.quickCreateOpen ||
+                  isOrphanTask(row.original, taskGroups.byId)
                 }
               >
                 {(handleRef) =>
@@ -193,7 +203,8 @@ export function ProjectTaskList({
                                 !canReorder ||
                                 tasks.reorderPending ||
                                 tasks.newTask !== null ||
-                                tasks.quickCreateOpen
+                                tasks.quickCreateOpen ||
+                                isOrphanTask(row.original, taskGroups.byId)
                               }
                               aria-label={`Di chuyển ${row.original.title}`}
                               className="flex size-4 touch-none cursor-grab items-center justify-center rounded text-muted-foreground/30 transition-colors hover:text-foreground group-hover/task-row:text-muted-foreground active:cursor-grabbing disabled:cursor-default"
@@ -204,7 +215,7 @@ export function ProjectTaskList({
                               />
                             </button>
                           </div>
-                          {row.index < visibleTasks.length - 1 && (
+                          {
                             <button
                               type="button"
                               disabled={
@@ -223,7 +234,7 @@ export function ProjectTaskList({
                             >
                               <Plus className="size-3" aria-hidden="true" />
                             </button>
-                          )}
+                          }
                         </TableCell>
                       );
                     }
@@ -238,9 +249,9 @@ export function ProjectTaskList({
             </Fragment>
           ))}
           {tasks.newTask &&
-            (!tasks.newTask.insertBeforeTaskId ||
+            (!tasks.newTask.displayBeforeTaskId ||
               !visibleTasks.some(
-                (task) => task.id === tasks.newTask?.insertBeforeTaskId,
+                (task) => task.id === tasks.newTask?.displayBeforeTaskId,
               )) &&
             newTaskRow}
         </ProjectTaskTable>
@@ -248,6 +259,7 @@ export function ProjectTaskList({
         <QuickCreateFooter
           tasks={tasks}
           visibleCount={visibleTasks.length}
+          filtered={Boolean(search.trim()) || assigneeFilter !== "all" || statusFilter !== "all"}
           onSubmit={submitQuickTask}
         />
       </section>
