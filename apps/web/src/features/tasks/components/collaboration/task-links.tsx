@@ -127,6 +127,7 @@ export function TaskLinks({
           <Button
             type="submit"
             variant="outline"
+            className="self-start"
             disabled={!target || busy}
           >
             Thêm liên kết

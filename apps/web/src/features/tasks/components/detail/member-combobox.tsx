@@ -13,12 +13,16 @@ export function MemberCombobox({
   members,
   clearable,
   onChange,
+  size = "default",
+  variant = "default",
 }: {
   label: string;
   value: string;
   members: User[];
   clearable?: boolean;
   onChange: (memberId: string) => void;
+  size?: "default" | "sm";
+  variant?: "default" | "ghost";
 }) {
   const options = useMemo<SelectOption[]>(
     () =>
@@ -36,14 +40,14 @@ export function MemberCombobox({
       value={value || null}
       onValueChange={(memberId) => onChange(memberId ?? "")}
       label={label}
-      placeholder={
-        clearable ? "Chưa phân công" : "Chọn người báo cáo"
-      }
+      placeholder={clearable ? "Chưa phân công" : "Chọn người báo cáo"}
       searchable
       searchLabel="Tìm thành viên"
       clearable={clearable}
       clearLabel="Bỏ phân công"
-      className="w-full sm:max-w-64"
+      size={size}
+      variant={variant}
+      className="w-full"
     />
   );
 }

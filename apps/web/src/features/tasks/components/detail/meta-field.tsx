@@ -1,0 +1,18 @@
+import type { ReactNode } from "react";
+
+export function MetaField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-meta font-medium tracking-caps text-muted-foreground uppercase">
+        {label}
+      </span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
