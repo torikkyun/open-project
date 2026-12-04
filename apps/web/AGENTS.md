@@ -1,53 +1,61 @@
-# Commands
+# AGENTS.md — Frontend
 
-- Chạy trong `apps/web`: `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm typecheck`.
-- Test logic thuần (node): `pnpm test:unit`.
-- Test giao diện và ui-sdk (vitest): `pnpm test:ui`.
-- Test e2e (Playwright + API/DB thật): `pnpm test:e2e`; lần đầu chạy
-  `pnpm exec playwright install chromium`. Cần PostgreSQL test đang chạy
-  (`docker compose -f docker/compose.test.yml up -d`, root). Test tự dựng uvicorn cổng 8210
-  trên database test và vite dev cổng 3210, seed qua `apps/api/tests/support/e2e_web.py`
-  (admin, member, outsider). Không bật retries vì DB test chỉ reset một lần mỗi lượt.
-- Backend dev: từ root chạy `make docker-dev`.
+Quy ước cho mọi thay đổi trong `apps/web`. Chạy lệnh từ thư mục gốc repo.
 
-# Tooling
+## Lệnh
 
-- Dùng pnpm, TanStack Start/Router/Query/Table, React, Tailwind v4 và shadcn.
-- Trước khi dùng ui-sdk, theo skill ui-sdk nếu có và đọc `node_modules/@ui-sdk/react/docs/llms.txt`.
-  Khi tạo primitive, tìm theo heading trong `docs/core.md` và đọc `docs/rendering.md`.
-- Thêm component shadcn bằng CLI của pnpm; kiểm tra component hiện có trước.
+```bash
+make docker-dev       # dựng Postgres + API :8000 + web :3101
+make docker-down      # tắt stack, giữ volume
+make web-lint         # oxlint trong container
+make web-typecheck    # tsc --noEmit trong container
+make web-build        # vite build trong container
+```
 
-# Không được đụng
+Chạy trên host (không bắt buộc):
 
-- Không sửa `src/routeTree.gen.ts` bằng tay; TanStack Router sinh file này.
-- Không sửa `src/components/ui/` bằng tay; thêm lại bằng shadcn CLI (CLI ghi đè file).
-- Không commit `.env` thật, secret hoặc file sinh trong `node_modules`, `.tanstack`, `.nitro`,
-  `dist`, `.output`.
-- Không sửa `apps/api` hay contract trong `docs` ngoài phạm vi yêu cầu. Contract là nguồn chốt cho
-  API M1.
-- Không push hoặc tạo PR nếu chưa được yêu cầu.
+```bash
+cd apps/web
+pnpm dev
+pnpm lint
+pnpm typecheck
+pnpm build
+```
 
-# Quy ước
+Thêm component shadcn trong `apps/web`: `pnpm exec shadcn add <tên>`.
+Trước khi dùng ui-sdk, đọc `node_modules/@ui-sdk/react/docs/llms.txt`.
 
-- Đọc `ARCHITECTURE.md` và `DESIGN.md` trước khi thay đổi kiến trúc hoặc giao diện.
-- Giữ route mỏng (≤ 30 dòng): nhận params rồi mount feature page. `__root.tsx` giữ provider gốc
-  và document nên dài hơn. Nghiệp vụ nằm trong `src/features/<domain>/`.
-- Feature không import feature khác. Ngoại lệ một chiều: `features/projects` được import
-  `tasks`, `project-views`, `project-settings`, `members`. Shared layer không import `features/*`.
-- Server state đi qua `src/services/*.service.ts` với React Query. Component không gọi
-  `useQuery`/`useMutation` trực tiếp, không tự viết query key; khai báo key trong
-  `src/services/query-keys.ts`.
-- Một component một file; component ≤ 150 dòng (trần 200), page composition ≤ 250, hook ≤ 250,
-  service ≤ 300. Tên file kebab-case.
-- Import trong cùng feature dùng đường dẫn tương đối; ra ngoài feature dùng alias `@/`.
-- Không thêm barrel `index.ts` dưới `src/api`; import theo domain
-  (`@/api/endpoints/tasks`).
-- Trạng thái công việc lấy từ API dự án; ghi bằng `status_id`, không hard-code key trạng thái.
-- Giữ nội dung giao diện tiếng Việt, điều khiển có nhãn, hỗ trợ bàn phím và responsive.
+## Stack và quy ước
 
-# Definition of done
+- React 19, TypeScript, TanStack Start + Router, Vite 8, Tailwind 4, pnpm.
+- UI: mặc định chỉ shadcn/ui (`base-nova`, Base UI) và biến thể có sẵn; ui-sdk chỉ
+  để dựng component shadcn chưa có. Chi tiết trong `DESIGN.md`.
+- Route file chỉ khai báo `Route` và mount page, mục tiêu ≤ 12 dòng. Ngoại lệ:
+  `__root.tsx` giữ document/provider; `_app/god/index.tsx` chỉ redirect.
+- `src/features/<domain>/`: page (UI), `hooks/` (logic, gọi API, filter, mutation),
+  `components/` (UI riêng của domain).
+- `src/api/client.ts`: transport duy nhất. `src/api/endpoints/`: một file mỗi domain.
+  `src/api/types.ts`: DTO và input type. Không fetch ngoài `api/client.ts`.
+- DTO bám `docs/api-contract.md`. ID và `*_id` là UUID dạng chuỗi; không `Number(id)`.
+- Feature không import feature khác. Shared layer (`components`, `hooks`, `api`, `lib`)
+  không import `features/*`.
+- Import alias `@/`; file kebab-case; export có tên. UI tiếng Việt, control có nhãn.
+- Không thêm dependency, abstraction hay state toàn cục khi chưa cần.
 
-1. `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:unit`, `pnpm test:ui`, `pnpm test:e2e` pass.
-2. Test hành vi thay đổi và kiểm tra bàn phím, focus, giao diện mobile khi phù hợp.
-3. API và quyền khớp `docs/api-contract.md`; không phá luồng hiện có.
-4. Cập nhật tài liệu khi kiến trúc hoặc design token thay đổi.
+## Không đụng
+
+- `src/routeTree.gen.ts` (TanStack Router sinh).
+- `src/components/ui/*` (shadcn CLI ghi đè; thêm lại bằng CLI, không sửa tay).
+- `pnpm-lock.yaml`, `node_modules`, `.env`, `dist`, `.output`, `.nitro`, `.tanstack`.
+- `apps/api` và `docs/api-contract.md` ngoài phạm vi; đổi API phải phối hợp backend.
+- Không tự commit, push, force-push hay tạo PR khi chưa được yêu cầu.
+
+## Definition of Done
+
+1. `make web-lint` pass, không có error.
+2. `make web-typecheck` pass.
+3. `make web-build` pass.
+4. `make docker-dev` boot; `http://localhost:3101` tải được, login và các trang chính
+   không lỗi console, HMR hoạt động.
+5. Cập nhật `ARCHITECTURE.md`/`DESIGN.md` khi ranh giới hoặc quy tắc giao diện đổi.
+6. Không commit secret, file sinh hay thay đổi ngoài phạm vi.

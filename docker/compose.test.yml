@@ -1,28 +1,21 @@
 name: open-project
 
 services:
-  db-test:
+  postgres-test:
     image: postgres:18-alpine
-    container_name: open-project-db-test
-    restart: always
     environment:
       POSTGRES_USER: ${DATABASE_USER:-postgres}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-thisisapassword}
       POSTGRES_DB: ${TEST_DATABASE_DB:-open_project_test}
     ports:
-      - "${TEST_DB_PORT:-4225}:5432"
-    volumes:
-      - db-test-data:/var/lib/postgresql
+      - "127.0.0.1:5434:5432"
     healthcheck:
       test:
         [
           "CMD-SHELL",
           "pg_isready -U ${DATABASE_USER:-postgres} -d ${TEST_DATABASE_DB:-open_project_test}",
         ]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
-      start_period: 10s
-
-volumes:
-  db-test-data:
+      retries: 10
+      start_period: 5s

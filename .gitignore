@@ -57,5 +57,3 @@ vite.config.ts.timestamp-*
 .nitro/
 media/
 .test-media/
-
-.qa/

@@ -1,51 +1,56 @@
-from uuid import UUID
-
-from fastapi import HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from src.modules.projects.models import Project, ProjectMember
+from src.modules.projects.schemas import ProjectRead, ProjectStats
 from src.modules.users.models import User
 
 
-async def require_project_member(
-    session: AsyncSession, project_id: UUID, user: User
-) -> Project:
-    project = await session.scalar(
-        select(Project)
-        .join(ProjectMember, ProjectMember.project_id == Project.id)
-        .where(Project.id == project_id, ProjectMember.user_id == user.id)
+def list_projects(session: Session, q: str | None = None) -> list[ProjectRead]:
+    counts = (
+        select(ProjectMember.project_id, func.count().label("member_count"))
+        .group_by(ProjectMember.project_id)
+        .subquery()
     )
-    if project is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dự án không tồn tại")
-    return project
-
-
-async def require_project_owner(
-    session: AsyncSession, project_id: UUID, user: User
-) -> Project:
-    project = await require_project_member(session, project_id, user)
-    if project.owner_id != user.id:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Chỉ chủ sở hữu dự án mới được phép truy cập"
-        )
-    return project
-
-
-async def require_project_user(
-    session: AsyncSession, project_id: UUID, user_id: UUID
-) -> None:
-    member_id = await session.scalar(
-        select(ProjectMember.id)
-        .join(User, User.id == ProjectMember.user_id)
-        .where(
-            ProjectMember.project_id == project_id,
-            ProjectMember.user_id == user_id,
-            User.is_active.is_(True),
-        )
+    stmt = (
+        select(Project, User.email, func.coalesce(counts.c.member_count, 0))
+        .join(User, User.id == Project.owner_id)
+        .outerjoin(counts, counts.c.project_id == Project.id)
     )
-    if member_id is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Người dùng được chỉ định phải là thành viên của dự án",
+    if q:
+        stmt = stmt.where(func.lower(Project.name).like(f"%{q.strip().lower()}%"))
+    rows = session.execute(stmt.order_by(Project.created_at.desc())).all()
+    return [
+        ProjectRead(
+            id=project.id,
+            name=project.name,
+            slug=project.slug,
+            owner_id=project.owner_id,
+            owner_email=email,
+            storage_quota_mb=project.storage_quota_mb,
+            member_count=member_count,
+            created_at=project.created_at,
+            archived_at=project.archived_at,
         )
+        for project, email, member_count in rows
+    ]
+
+
+def stats(session: Session) -> ProjectStats:
+    total = session.scalar(select(func.count()).select_from(Project)) or 0
+    archived = (
+        session.scalar(
+            select(func.count())
+            .select_from(Project)
+            .where(Project.archived_at.is_not(None))
+        )
+        or 0
+    )
+    memberships = session.scalar(select(func.count()).select_from(ProjectMember)) or 0
+    return ProjectStats(
+        total=total,
+        active=total - archived,
+        archived=archived,
+        memberships=memberships,
+        avg_members_per_project=round(memberships / total, 2) if total else 0.0,
+    )

@@ -8,16 +8,6 @@
     "strictNullChecks": true,
     "paths": {
       "@/*": ["./src/*"]
-    },
-    "types": ["vite/client"],
-  },
-  "include": [
-    "src/**/*.tsx",
-    "src/**/*.ts",
-    "src/**/*.d.ts",
-    "e2e/**/*.ts",
-    "playwright.config.ts",
-    "vite.config.ts"
-  ],
-  "exclude": ["node_modules", "dist"]
+    }
+  }
 }

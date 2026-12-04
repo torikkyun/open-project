@@ -1,20 +1,13 @@
-import { jsonBody, request } from "../client";
+import { api } from "@/api/client"
+import type { LoginResponse, Me } from "@/api/types"
 
-export const login = (email: string, password: string) =>
-  request<void>("/auth/login", jsonBody("POST", { email, password }), false);
+export function login(email: string, password: string) {
+  return api<LoginResponse>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  })
+}
 
-export const refresh = () =>
-  request<void>("/auth/refresh", { method: "POST" }, false);
-
-export const logout = () =>
-  request<void>("/auth/logout", { method: "POST" }, false);
-
-export const requestPasswordReset = (email: string) =>
-  request<void>("/auth/password-reset", jsonBody("POST", { email }), false);
-
-export const confirmPasswordReset = (token: string, password: string) =>
-  request<void>(
-    "/auth/password-reset/confirm",
-    jsonBody("POST", { token, password }),
-    false,
-  );
+export function getMe() {
+  return api<Me>("/auth/me")
+}

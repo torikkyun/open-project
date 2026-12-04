@@ -1,46 +1,63 @@
-# Backend Guide
+# AGENTS.md — Backend
+
+Quy ước cho mọi thay đổi trong `apps/api`. Chạy mọi lệnh từ thư mục gốc repo.
 
 ## Lệnh
 
-- Cài: `uv sync`
-- Dev: `make docker-dev` (root) hoặc `uv run fastapi dev src/main.py`
-- DB test: `docker compose -f docker/compose.test.yml up -d`
-- Test: `uv run pytest` (unit + integration + e2e)
-  - unit (không cần DB): `uv run pytest tests/unit`
-  - integration (ASGI + DB): `uv run pytest tests/integration`
-  - e2e (server thật + DB): `uv run pytest tests/e2e`
-- Coverage: `uv run pytest tests/unit tests/integration --cov=src --cov-report=term-missing`
-- Lint/format: `uv run ruff check src tests alembic` / `uv run ruff format src tests`
-- Migration: `make migration-new message="..."`, `make migration-up`, `make migration-current`
-- Seed: `make seed`
+```bash
+make docker-dev            # build + chạy Postgres + API: http://localhost:8000/docs
+make docker-down           # tắt stack, giữ volume DB
+make psql                  # psql vào service postgres
+make test                  # pytest trên Postgres (service postgres-test)
+make lint                  # ruff check + format --check
+make fmt                   # ruff format
+make migration-new message="..."   # sinh revision
+make migration-up                  # upgrade head
+make migration-current             # revision hiện tại
+make migration-history             # lịch sử
+make migration-down revision=<id>
+make seed                  # admin + role template + cấu hình mặc định
+```
+
+Chạy trên host (không bắt buộc): `uv sync` → `uv run fastapi dev src/main.py`,
+`uv run pytest`, `uv run ruff check src tests`.
+
+Lần đầu dựng máy: `make docker-dev` → `make migration-up` → `make seed`.
 
 ## Stack và quy ước
 
-- Chỉ dùng `uv`; Python 3.14; FastAPI, SQLAlchemy async, Alembic, PostgreSQL;
-  pytest, httpx, ruff.
-- Module: `src/modules/<tên>/{router,schema,models,service}.py`.
-- Router mỏng: auth → service → `response_model`. Nghiệp vụ nằm trong `service.py`.
-- Nghiệp vụ dùng chung cho REST/webhook/MCP đi qua service; ghi event/notification tại đó.
-- Không query DB trong router nếu đã có service.
-- Endpoint dưới `/api/v1`; ID là UUID; thời gian ISO 8601 UTC.
-- Lỗi: `HTTPException` với `detail` cho người dùng; dùng đúng 401/403/404/409/422.
-- Phân quyền ở API, không ở UI; tái dùng helper member/owner/admin.
-- Đổi schema: tạo Alembic revision mới + docs. Đổi API: cập nhật contract + test trước.
-- Endpoint mới cần test happy path, quyền và lỗi chính; dùng fixture trong
-  `tests/integration/conftest.py`.
-- Không tự thêm dependency, push, tạo PR hay force-push khi chưa được yêu cầu.
+- Python 3.14, FastAPI, SQLModel/SQLAlchemy (sync), Alembic, PostgreSQL 18, uv;
+  pytest, httpx, ruff. Dev runtime bằng Docker.
+- Layout: `src/core` (config, db, security), `src/infra/db` (metadata, seed),
+  `src/modules/<tên>/{models,schemas,router,service}.py`.
+- ID: UUID v4 (`uuid4`) cho mọi khóa chính/ngoại; API nhận và trả UUID dạng chuỗi.
+- Đổi API (route, schema, mã lỗi) → cập nhật `docs/api-contract.md` trong cùng commit.
+  Đây là hợp đồng để frontend code song song; OpenAPI: `GET /openapi.json`.
+- Router mỏng: validate input → gọi service → trả `response_model`.
+  Query và nghiệp vụ nằm trong `service.py`, không query trong router.
+- Model mới phải import ở `src/infra/db/base.py`; router mới đăng ký ở `src/main.py`.
+- Đổi schema: sửa model → `make migration-new` → review file sinh ra → `make migration-up`.
+  Không dựa vào `create_all` ngoài test.
+- Cấu hình qua `src/core/config.py` + env; không hardcode secret hay host DB.
+- Lỗi: `HTTPException` với đúng mã 400/401/403/404/409.
+- Test đặt trong `tests/`, chạy trên Postgres `postgres-test`; `tests/conftest.py` từ chối
+  DB không có hậu tố `_test`.
+- Thêm dependency: `uv add <pkg>` (dev: `uv add --group dev <pkg>`), rồi `make docker-dev`
+  để rebuild image.
 
 ## Không đụng
 
-- `alembic/versions/*` đã commit: tạo revision mới, không rewrite.
-- `.venv/`, cache, `__pycache__/`, `media/`, build output.
-- `.env`/secret thật, app khác và contract ngoài phạm vi yêu cầu.
+- `alembic/versions/*` đã commit: tạo revision mới, không sửa/xoá.
+- `uv.lock` (do uv sinh), `.env` thật, `__pycache__`, `.venv`, cache, build output.
+- Code ngoài phạm vi yêu cầu và app khác trong repo.
+- Không tự commit, push, force-push hay tạo PR khi chưa được yêu cầu.
 
-## Definition of done
+## Definition of Done
 
-1. `uv run ruff check src tests alembic` pass.
-2. `uv run pytest` pass (unit + integration + e2e).
-3. Coverage unit + integration ≥ 85%.
-4. Migration `upgrade head`; đổi cột/bảng phải test `downgrade` trên DB test.
-5. Contract, schema docs và `ARCHITECTURE.md` cập nhật khi API/schema đổi.
-6. Không regression auth, phân quyền, file, webhook và integration.
+1. `make lint` pass.
+2. `make test` pass; logic mới có test happy path + lỗi chính.
+3. Đổi model → có migration mới, `make migration-up` sạch, `make seed` vẫn chạy.
+4. `make docker-dev` boot; `/docs` trả 200; login admin OK.
+5. Đổi API → `docs/api-contract.md` đã cập nhật.
+6. Cập nhật `AGENTS.md`/`ARCHITECTURE.md` khi quy ước hoặc kiến trúc đổi.
+7. Không commit secret hay file sinh ra ngoài ý muốn.

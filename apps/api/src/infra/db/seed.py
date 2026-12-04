@@ -1,61 +1,101 @@
-import asyncio
-import logging
-import os
-
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from src.infra.security import hash_password
-from src.infra.settings import settings
-from src.modules.users.models import User
-from src.modules.users.schema import UserCreate
-from src.modules.users.service import default_avatar_url
+from src.core.config import settings
+from src.core.db import SessionLocal
+from src.core.security import hash_password
+from src.modules.email.models import EmailProvider, EmailTemplate
+from src.modules.email.service import VERIFY_EMAIL_SAMPLE
+from src.modules.roles.models import RoleTemplate
+from src.modules.storage.models import StorageConfig
+from src.modules.users.models import AppRole, User
 
-logger = logging.getLogger("seed")
+ROLE_TEMPLATES = [
+    {
+        "key": "owner",
+        "name": "Owner",
+        "description": "Toàn quyền trong dự án",
+        "permissions": [
+            "project.member.invite",
+            "project.member.remove",
+            "project.settings.edit",
+            "project.archive",
+            "task.create",
+            "task.edit",
+            "task.delete",
+            "file.upload",
+            "file.delete",
+            "comment.create",
+        ],
+    },
+    {
+        "key": "manager",
+        "name": "Manager",
+        "description": "Quản lý thành viên và công việc",
+        "permissions": [
+            "project.member.invite",
+            "task.create",
+            "task.edit",
+            "file.upload",
+            "comment.create",
+        ],
+    },
+    {
+        "key": "member",
+        "name": "Member",
+        "description": "Làm việc trong dự án",
+        "permissions": ["task.create", "task.edit", "file.upload", "comment.create"],
+    },
+    {
+        "key": "viewer",
+        "name": "Viewer",
+        "description": "Chỉ xem",
+        "permissions": [],
+    },
+]
 
-ADMIN_EMAIL = os.getenv("SEED_ADMIN_EMAIL", "admin@gmail.com")
 
-
-async def create_admin(email: str, full_name: str, password: str) -> None:
-    admin_input = UserCreate(email=email, full_name=full_name)
-    engine = create_async_engine(settings.database_url, pool_pre_ping=True)
-    session_factory = async_sessionmaker(engine, expire_on_commit=False)
-    try:
-        async with session_factory() as session:
-            admin = await session.scalar(
-                select(User.id).where(User.role == "admin").limit(1)
-            )
-            if admin is not None:
-                logger.info("Bỏ qua admin %s: đã tồn tại", email)
-                return
-            existing = await session.scalar(
-                select(User.id).where(User.email == admin_input.email)
-            )
-            if existing is not None:
-                logger.info("Bỏ qua admin %s: email đã tồn tại", email)
-                return
+def seed() -> None:
+    with SessionLocal() as session:
+        admin = session.scalar(
+            select(User).where(User.email == settings.admin_email.lower())
+        )
+        if admin is None:
             session.add(
                 User(
-                    email=admin_input.email,
-                    full_name=admin_input.full_name,
-                    password_hash=hash_password(password),
-                    avatar_url=default_avatar_url(admin_input.email),
-                    role="admin",
+                    email=settings.admin_email.lower(),
+                    full_name="Admin",
+                    password_hash=hash_password(settings.admin_password),
+                    app_role=AppRole.SUPERADMIN,
                 )
             )
-            await session.commit()
-            logger.info("Đã tạo admin %s", email)
-    finally:
-        await engine.dispose()
 
+        for spec in ROLE_TEMPLATES:
+            if (
+                session.scalar(
+                    select(RoleTemplate).where(RoleTemplate.key == spec["key"])
+                )
+                is None
+            ):
+                session.add(RoleTemplate(is_system=True, **spec))
 
-async def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
-    password = os.getenv("SEED_ADMIN_PASSWORD")
-    if not password:
-        raise RuntimeError("Cần đặt SEED_ADMIN_PASSWORD để tạo tài khoản admin")
-    await create_admin(ADMIN_EMAIL, "admin", password)
+        if session.scalar(select(StorageConfig)) is None:
+            session.add(StorageConfig())
+
+        if session.scalar(select(EmailProvider)) is None:
+            session.add(EmailProvider())
+
+        if session.get(EmailTemplate, "verify_email") is None:
+            session.add(
+                EmailTemplate(
+                    key="verify_email",
+                    subject="Xác minh email của bạn",
+                    body_html=VERIFY_EMAIL_SAMPLE,
+                )
+            )
+
+        session.commit()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    seed()
+    print("seed done")

@@ -6,27 +6,20 @@ import { nitro } from "nitro/vite";
 
 export default defineConfig({
   server: {
-    port: 3000,
-    warmup: {
-      clientFiles: ["./src/router.tsx", "./src/routes/**/*.tsx"],
-      ssrFiles: ["./src/router.tsx", "./src/routes/**/*.tsx"],
-    },
+    host: "0.0.0.0",
+    port: 3101,
     watch: {
-      usePolling: true,
-      interval: 1000,
-      binaryInterval: 2000,
-      ignored: [
-        "**/node_modules/**",
-        "**/.git/**",
-        "**/.output/**",
-        "**/.tanstack/**",
-        "**/dist/**",
-        "**/.vite/**",
-      ],
+      usePolling: process.env.CHOKIDAR_USEPOLLING === "true",
     },
   },
   resolve: {
     tsconfigPaths: true,
   },
-  plugins: [tanstackStart(), viteReact(), tailwindcss(), nitro()],
+  plugins: [
+    tanstackStart(),
+    // react's vite plugin must come after start's vite plugin
+    viteReact(),
+    tailwindcss(),
+    nitro(),
+  ],
 });
